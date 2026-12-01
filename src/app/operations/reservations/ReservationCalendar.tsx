@@ -154,8 +154,9 @@ export default function ReservationCalendar({
           const count = monthCounts?.[iso];
           const closed = isClosedDate(iso) && !count;
           const selected = iso === chosen;
-          // Days already gone go grey-blue, so today and what is still to come
-          // stand out; today itself is ringed even when another day is chosen.
+          // A day already gone shows its guest count in grey-blue, so today
+          // and what is still to come stand out; today itself is ringed even
+          // when another day is chosen.
           const past = iso < today;
           const cls = [
             styles.day,
