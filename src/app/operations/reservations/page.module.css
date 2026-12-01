@@ -5,6 +5,8 @@
 
 /* ?�?� Header ?�?� */
 .header {
+  /* The month calendar opens under it (ReservationCalendar). */
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;

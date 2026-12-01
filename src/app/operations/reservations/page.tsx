@@ -31,6 +31,7 @@ import {
   updateReservation,
 } from "@/lib/reservations";
 import { resolveCompany } from "@/lib/reservation-company";
+import ReservationCalendar from "./ReservationCalendar";
 import styles from "./page.module.css";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -157,18 +158,9 @@ export default function ReservationsPage() {
   const [editing, setEditing] = useState<Reservation | null>(null);
   const [blocks, setBlocks] = useState<BlockedDate[]>([]);
   const [blockOpen, setBlockOpen] = useState(false);
-  // Native date picker — we toss a hidden input into the page and call
-  // its showPicker() so a tap on the calendar icon goes straight to the
-  // OS picker instead of opening an intermediate sheet.
-  const dateInputRef = useRef<HTMLInputElement | null>(null);
-  function openDatePicker() {
-    const el = dateInputRef.current;
-    if (!el) return;
-    try {
-      (el as unknown as { showPicker?: () => void }).showPicker?.();
-    } catch { /* ignore — older browsers fall through to focus() */ }
-    el.focus();
-  }
+  // The month calendar with each day's guest count (ReservationCalendar),
+  // in place of the phone's own date picker, which cannot show them.
+  const [calendarOpen, setCalendarOpen] = useState(false);
   async function reload() {
     if (!user || !dateISO) return;
     setLoading(true);
@@ -271,7 +263,19 @@ export default function ReservationsPage() {
         </div>
         <div className={styles.headerActions}>
           <button type="button" className={styles.iconBtn} onClick={reload} aria-label="Refresh"><RefreshIcon /></button>
-          <button type="button" className={styles.iconBtn} onClick={openDatePicker} aria-label="Pick date"><CalIcon /></button>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            // Stop the press reaching the calendar's tap-outside handler, which
+            // would close it only for this click to open it again.
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onClick={() => setCalendarOpen((v) => !v)}
+            aria-label="Pick date"
+            aria-expanded={calendarOpen}
+          >
+            <CalIcon />
+          </button>
           <button
             type="button"
             className={`${styles.iconBtn} ${styles.iconBtnBlock}`}
@@ -280,16 +284,16 @@ export default function ReservationsPage() {
           >
             <BlockIcon />
           </button>
-          <input
-            ref={dateInputRef}
-            type="date"
-            className={styles.hiddenDateInput}
-            value={dateISO}
-            onChange={(e) => { if (e.target.value) setDateISO(e.target.value); }}
-            tabIndex={-1}
-            aria-hidden="true"
-          />
         </div>
+        {calendarOpen && (
+          <ReservationCalendar
+            user={user}
+            branch={branch}
+            value={dateISO}
+            onPick={setDateISO}
+            onClose={() => setCalendarOpen(false)}
+          />
+        )}
       </div>
 
       {/* One card: the day's net total on top, then the two services side by

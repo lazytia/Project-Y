@@ -1,0 +1,186 @@
+/* Floats under the page header, over the day's list, like the phone's own
+   picker did. */
+.card {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-popover);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.monthTitle {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 800;
+  color: var(--color-fg);
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.navBtn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-warm);
+  cursor: pointer;
+}
+
+.navBtn:hover {
+  background: var(--color-warm-bg);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.weekday {
+  padding-bottom: var(--space-1);
+  text-align: center;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: var(--space-1) 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-family: var(--font-sans);
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.day:hover {
+  background: var(--color-surface);
+}
+
+.dayNum {
+  font-size: var(--font-size-lg);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.dayToday .dayNum {
+  color: var(--color-warm);
+}
+
+.daySelected,
+.daySelected:hover {
+  border-radius: 999px;
+  background: var(--color-warm);
+  color: var(--color-bg);
+}
+
+.dayClosed {
+  background: var(--color-surface);
+  color: var(--color-fg-muted);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 14px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
+
+.daySelected .count {
+  color: var(--color-bg);
+}
+
+.dotOn,
+.dotOff,
+.dotLoading {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dotOn { background: var(--color-warm); }
+.dotOff { background: var(--color-border); }
+.dotLoading { background: transparent; }
+
+.daySelected .dotOn {
+  background: var(--color-bg);
+}
+
+.closed {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-fg-muted);
+}
+
+.error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-negative);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-3);
+}
+
+.resetBtn {
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.doneBtn {
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-warm);
+  color: var(--color-bg);
+  cursor: pointer;
+}
