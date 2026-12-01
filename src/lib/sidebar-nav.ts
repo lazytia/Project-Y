@@ -293,6 +293,9 @@ export const CHEF_NAV: NavGroup[] = [
     children: [
       { label: "New Staff", href: "/people/onboarding" },
       { label: "Leaving Staff", href: "/people/notice-given" },
+      // The rules already let the head chef read and write HR notes; without
+      // this row the only way in was typing the address.
+      { label: "HR Notes", href: "/people/hr-notes" },
       { label: "Cash Payments", href: "/people/cash-payments" },
     ],
   },
