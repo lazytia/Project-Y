@@ -4,6 +4,7 @@ import { isOwnerOrChefEmail } from "@/lib/permissions";
 import {
   deltaPct,
   groupOfCategory,
+  isNonDish,
   type DishSales,
   type MenuWeek,
 } from "@/lib/menu-performance";
@@ -48,11 +49,15 @@ const CACHE_HEADERS = {
 type CatalogObject = {
   id?: string;
   type?: string;
+  presentAtAllLocations?: boolean;
+  presentAtLocationIds?: string[];
+  absentAtLocationIds?: string[];
   categoryData?: { name?: string };
   itemData?: {
     name?: string;
     categoryId?: string;
     categories?: { id?: string }[];
+    isArchived?: boolean;
   };
   itemVariationData?: { itemId?: string };
 };
@@ -62,9 +67,17 @@ type CatalogMaps = {
   itemIdByVariationId: Map<string, string>;
   nameByItemId: Map<string, string>;
   categoryByItemId: Map<string, string>;
+  /** Every dish on sale at the restaurant, so one that sold none still gets a row. */
+  menuItemIds: string[];
 };
 
-async function loadCatalogMaps(): Promise<CatalogMaps> {
+/** Whether a catalogue object is offered at this location. */
+function isAtLocation(o: CatalogObject, locationId: string): boolean {
+  if (o.presentAtAllLocations) return !(o.absentAtLocationIds ?? []).includes(locationId);
+  return (o.presentAtLocationIds ?? []).includes(locationId);
+}
+
+async function loadCatalogMaps(locationId: string): Promise<CatalogMaps> {
   if (cachedCatalog && Date.now() - cachedCatalog.at < CATALOG_TTL_MS) return cachedCatalog.maps;
 
   const all: CatalogObject[] = [];
@@ -80,10 +93,14 @@ async function loadCatalogMaps(): Promise<CatalogMaps> {
 
   const nameByItemId = new Map<string, string>();
   const categoryByItemId = new Map<string, string>();
+  const menuItemIds: string[] = [];
   for (const o of all) {
     if (o.type !== "ITEM" || !o.id) continue;
     const d = o.itemData;
     if (d?.name) nameByItemId.set(o.id, d.name);
+    // On the restaurant's menu now: not archived, and offered at this
+    // location (Platter's items share the catalogue and are not).
+    if (d?.name && !d.isArchived && isAtLocation(o, locationId)) menuItemIds.push(o.id);
     // A dish can be filed under several categories; the first one Square
     // knows the name of is the one shown, as on the sales breakdown.
     let categoryId: string | null = null;
@@ -106,7 +123,7 @@ async function loadCatalogMaps(): Promise<CatalogMaps> {
     if (parent) itemIdByVariationId.set(o.id, parent);
   }
 
-  const maps = { itemIdByVariationId, nameByItemId, categoryByItemId };
+  const maps = { itemIdByVariationId, nameByItemId, categoryByItemId, menuItemIds };
   cachedCatalog = { at: Date.now(), maps };
   return maps;
 }
@@ -191,15 +208,29 @@ export async function GET(req: NextRequest) {
   const previousWeekEnd = addDaysISO(previousWeekStart, 6);
 
   try {
-    const maps = await loadCatalogMaps();
+    const maps = await loadCatalogMaps(locationId);
     const [current, previous] = await Promise.all([
       countDishes(locationId, weekStart, weekEnd, timezone, maps),
       countDishes(locationId, previousWeekStart, previousWeekEnd, timezone, maps),
     ]);
 
-    // Only what sold this week is listed: a dish that sold last week and not
-    // this one is a row of zeroes, and the page is read for what is moving.
-    const dishes: DishSales[] = [...current.values()]
+    // Every dish on the menu is listed, sold or not, so the owners can see
+    // what did not sell at all: those sit at the foot of the list at 0. A
+    // dish that sold last week but is no longer on the menu is kept too, at
+    // 0, rather than vanishing. Keyed by name, as countDishes is, so the
+    // dine-in and takeaway copies of a dish stay one row.
+    const rows = new Map<string, Counted>(current);
+    const addZero = (name: string, category: string) => {
+      if (isNonDish(name)) return;
+      const key = name.toLowerCase();
+      if (!rows.has(key)) rows.set(key, { name, category, qty: 0 });
+    };
+    for (const itemId of maps.menuItemIds) {
+      addZero(maps.nameByItemId.get(itemId) as string, maps.categoryByItemId.get(itemId) ?? "");
+    }
+    for (const d of previous.values()) addZero(d.name, d.category);
+
+    const dishes: DishSales[] = [...rows.values()]
       .map((d) => {
         const previousQty = previous.get(d.name.toLowerCase())?.qty ?? 0;
         return {
@@ -224,7 +255,8 @@ export async function GET(req: NextRequest) {
       totalQty: Math.round(totalQty),
       previousTotalQty: Math.round(previousTotalQty),
       totalDeltaPct: deltaPct(totalQty, previousTotalQty),
-      dishCount: dishes.length,
+      // Dishes that sold at all — the rows at 0 are listed, not counted.
+      dishCount: dishes.filter((d) => d.qty > 0).length,
       dishes,
     };
     return NextResponse.json(body, { headers: CACHE_HEADERS });

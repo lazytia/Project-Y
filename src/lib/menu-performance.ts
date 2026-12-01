@@ -142,6 +142,18 @@ export function fmtDelta(pct: number | null): string {
   return rounded > 0 ? `+${rounded}%` : `−${Math.abs(rounded)}%`;
 }
 
+/**
+ * Catalogue entries that are charges rather than food or drink — surcharges,
+ * the card fee, a function deposit, the catch-all "Miscellaneous". They live
+ * in the menu so the till can ring them up, but a row saying nobody ordered a
+ * transaction fee this week is noise, so they are not listed at 0.
+ */
+const NON_DISH = /surcharge|transaction fee|deposit|miscellaneous|service charge/i;
+
+export function isNonDish(name: string): boolean {
+  return NON_DISH.test(name);
+}
+
 /** Percent change, or null when there is no earlier figure to measure from. */
 export function deltaPct(now: number, before: number): number | null {
   if (before <= 0) return null;
