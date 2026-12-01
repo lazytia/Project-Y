@@ -24,6 +24,11 @@
   --color-warm: #FF6A13;
   --color-warm-bg: rgba(255, 106, 19, 0.08);
 
+  /* Color — the past: days already gone on a calendar, read at a glance as
+     done without fading into the page */
+  --color-past: #7F93A8;
+  --color-past-bg: rgba(127, 147, 168, 0.12);
+
   /* Color — positive / negative delta */
   --color-positive: #16A34A;
   --color-negative: #DC2626;

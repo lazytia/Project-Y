@@ -154,11 +154,15 @@ export default function ReservationCalendar({
           const count = monthCounts?.[iso];
           const closed = isClosedDate(iso) && !count;
           const selected = iso === chosen;
+          // Days already gone go grey-blue, so today and what is still to come
+          // stand out; today itself is ringed even when another day is chosen.
+          const past = iso < today;
           const cls = [
             styles.day,
             selected ? styles.daySelected : "",
             closed && !selected ? styles.dayClosed : "",
-            iso === today && !selected ? styles.dayToday : "",
+            past && !selected ? styles.dayPast : "",
+            iso === today ? styles.dayToday : "",
           ].join(" ");
           return (
             <button key={iso} type="button" className={cls} onClick={() => setChosen(iso)} aria-pressed={selected}>
