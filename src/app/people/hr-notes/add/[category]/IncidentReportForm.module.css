@@ -1,0 +1,540 @@
+.page {
+  font-family: var(--font-sans);
+  max-width: 560px;
+  padding: var(--space-2) var(--space-4) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.backBtn {
+  align-self: flex-start;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.heroIcon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--color-negative);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-fg);
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: var(--font-size-md);
+  color: var(--color-fg-muted);
+}
+
+/* ── Cards ── */
+.card,
+.rowCard,
+.evidenceCard {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Label on the left, the picker filling the rest of the row. */
+.rowCard {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.evidenceCard {
+  border: none;
+  background: var(--color-warm-bg);
+}
+
+.rowLabel,
+.cardLabel {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--color-fg);
+}
+
+.rowLabel {
+  flex: none;
+  width: 46%;
+  gap: var(--space-2);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+}
+
+.rowLabel svg,
+.cardLabel svg {
+  flex: none;
+}
+
+.req {
+  color: var(--color-negative);
+  margin-left: calc(var(--space-1) * -1);
+}
+
+.optional {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-fg-muted);
+}
+
+.hint {
+  margin: 0;
+  padding-left: calc(22px + var(--space-3));
+  font-size: var(--font-size-sm);
+  color: var(--color-fg-muted);
+}
+
+.subLabel {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.twoColInner {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-left: calc(22px + var(--space-3));
+}
+
+/* ── Chips ── */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-left: calc(22px + var(--space-3));
+}
+
+.chip,
+.chipOn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: var(--space-2);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.chip {
+  border: 1px solid transparent;
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.chipOn {
+  border: 1.5px solid var(--color-warm);
+  background: var(--color-warm-bg);
+  color: var(--color-fg);
+}
+
+.chipExtra {
+  font-weight: 500;
+}
+
+/* ── Text ── */
+.textBox {
+  position: relative;
+  padding-left: calc(22px + var(--space-3));
+}
+
+.twoColInner .textBox {
+  padding-left: 0;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  padding-right: 64px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-md);
+  color: var(--color-fg);
+}
+
+.twoColInner .input {
+  padding-right: var(--space-3);
+}
+
+.textarea {
+  min-height: 72px;
+  resize: vertical;
+  padding-bottom: var(--space-5);
+}
+
+.input:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--color-fg);
+}
+
+.counter {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-fg-muted);
+  pointer-events: none;
+}
+
+/* ── Date / time: a styled box with the native picker laid over it ── */
+.pickerBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.hiddenPicker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ── Checkboxes ── */
+.checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-left: calc(22px + var(--space-3));
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.checkbox {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-warm);
+}
+
+.checkText {
+  display: flex;
+  flex-direction: column;
+}
+
+.checkExtra {
+  font-size: var(--font-size-xs);
+  color: var(--color-fg-muted);
+}
+
+/* ── Dropdown ── */
+.dropWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.dropBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font-family: var(--font-sans);
+  text-align: left;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.dropText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dropName,
+.dropPlaceholder {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropPlaceholder {
+  font-weight: 500;
+  color: var(--color-fg-muted);
+}
+
+.dropSub {
+  font-size: var(--font-size-sm);
+  color: var(--color-fg-muted);
+}
+
+.chev,
+.chevOpen {
+  flex: none;
+  display: inline-flex;
+  color: var(--color-fg);
+  transition: transform 0.15s ease;
+}
+
+.chevOpen {
+  transform: rotate(180deg);
+}
+
+.panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  min-width: 100%;
+  max-width: 320px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+}
+
+.panelHead {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-fg-muted);
+}
+
+.panelPrompt {
+  margin: 2px 0 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.panelList {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) 0;
+  /* Tall enough for all ten injury types without scrolling; the employee
+     list is longer and scrolls. */
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.option,
+.optionOn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-md);
+  text-align: left;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--color-surface);
+}
+
+.optionOn {
+  background: var(--color-warm-bg);
+  font-weight: 600;
+}
+
+.optionSub {
+  font-size: var(--font-size-xs);
+  color: var(--color-fg-muted);
+}
+
+.optionEmpty {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-fg-muted);
+}
+
+/* ── Photos ── */
+.photos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.photoItem {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.photoImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.photoRemove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--color-bg);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.attachBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.hiddenFile {
+  display: none;
+}
+
+/* ── Save ── */
+.missing {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--color-negative);
+}
+
+.missingTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.missingList {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+  font-size: var(--font-size-sm);
+}
+
+.saveBtn {
+  width: 100%;
+  padding: var(--space-4);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-warm);
+  color: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xl);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.saveBtn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Narrow phones: the side-by-side rows stack. */
+@media (max-width: 380px) {
+  .rowCard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rowLabel {
+    width: auto;
+  }
+  .chips,
+  .checks {
+    grid-template-columns: 1fr;
+  }
+}

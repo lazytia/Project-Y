@@ -16,6 +16,7 @@ import { getStorage } from "@/lib/firebase-storage";
 import { useAuth } from "@/components/AuthProvider";
 import { emailToUsername } from "@/lib/username";
 import Splash from "@/components/Splash";
+import IncidentReportForm from "./IncidentReportForm";
 import styles from "./page.module.css";
 
 /* ──────────────────────────────────────────────────────────────────────
@@ -260,17 +261,35 @@ function fmtDate(iso: string): string {
 
 const MAX_LEN = 500;
 
+/**
+ * The incident report has its own form (IncidentReportForm) — an injury,
+ * accident or near miss needs more than the title-and-details the other
+ * three ask for. Warning, review and other keep the shared form below.
+ */
 export default function AddHrNoteCategoryPage({
   params,
 }: {
   params: Promise<{ category: string }>;
 }) {
+  const searchParams = useSearchParams();
+  const { category } = use(params);
+  if (!(category in CATEGORY_CONFIG)) notFound();
+  if (category === "incident") {
+    return (
+      <IncidentReportForm
+        employeeIdParam={searchParams.get("employee") ?? ""}
+        editNoteId={searchParams.get("edit") ?? ""}
+      />
+    );
+  }
+  return <CategoryNoteForm category={category as Category} />;
+}
+
+function CategoryNoteForm({ category }: { category: Category }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  const { category } = use(params);
-  if (!(category in CATEGORY_CONFIG)) notFound();
-  const cfg = CATEGORY_CONFIG[category as Category];
+  const cfg = CATEGORY_CONFIG[category];
 
   const employeeIdParam = searchParams.get("employee") ?? "";
   const editNoteId = searchParams.get("edit") ?? "";
