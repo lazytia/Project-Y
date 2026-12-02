@@ -4,12 +4,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useBackToDashboard } from "@/hooks/useBackToDashboard";
 import {
+  DEFAULT_DISH_SORT,
   DISH_FILTER_LABELS,
+  DISH_SEGMENT_LABELS,
+  DISH_SEGMENTS,
+  DISH_SORT_LABELS,
+  DISH_SORTS,
   filterDishes,
   fmtDelta,
+  segmentDishes,
+  sortDishes,
   weekRangeLabel,
   weekTitle,
   type DishFilter,
+  type DishSegment,
+  type DishSort,
   type MenuWeek,
 } from "@/lib/menu-performance";
 import { isOwnerOrChef } from "@/lib/permissions";
@@ -54,6 +63,14 @@ function ArrowIcon({ dir }: { dir: "left" | "right" }) {
   );
 }
 
+function ChevronDownIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
 function SearchIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -91,6 +108,8 @@ export default function MenuPerformancePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<DishFilter>("all");
+  const [segment, setSegment] = useState<DishSegment>("all");
+  const [sort, setSort] = useState<DishSort>(DEFAULT_DISH_SORT.all);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
 
@@ -142,15 +161,26 @@ export default function MenuPerformancePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, allowed, weekStart, load]);
 
-  // A different week, tab or search starts from the top five again.
+  // A different week, tab, cut, order or search starts from the top five again.
   useEffect(() => {
     setExpanded(false);
-  }, [weekStart, filter, query]);
+  }, [weekStart, filter, segment, sort, query]);
+
+  /** The four cuts of the tab on screen; the chips count these. */
+  const segments = useMemo(
+    () => segmentDishes(week ? filterDishes(week.dishes, filter, "") : []),
+    [week, filter],
+  );
 
   const shown = useMemo(
-    () => (week ? filterDishes(week.dishes, filter, query) : []),
-    [week, filter, query],
+    () => sortDishes(filterDishes(segments[segment], "all", query), sort),
+    [segments, segment, query, sort],
   );
+
+  function pickSegment(next: DishSegment) {
+    setSegment(next);
+    setSort(DEFAULT_DISH_SORT[next]);
+  }
 
   if (authLoading || !allowed) return null;
 
@@ -158,6 +188,8 @@ export default function MenuPerformancePage() {
   // A search is a question about the whole menu, so it answers with all of it.
   const rows = expanded || searching ? shown : shown.slice(0, TOP_ROWS);
   const canExpand = !searching && shown.length > TOP_ROWS;
+  // Every row of Zero Sales would read "—" against last week.
+  const showDelta = segment !== "zero";
 
   return (
     <div className={styles.page}>
@@ -249,6 +281,44 @@ export default function MenuPerformancePage() {
         />
       </div>
 
+      <div className={styles.segments} role="group" aria-label="Which dishes">
+        {DISH_SEGMENTS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            className={`${styles.segment} ${segment === s ? styles.segmentActive : ""}`}
+            aria-pressed={segment === s}
+            onClick={() => pickSegment(s)}
+          >
+            <span>{DISH_SEGMENT_LABELS[s]}</span>
+            <span>({week ? segments[s].length.toLocaleString("en-AU") : "—"})</span>
+          </button>
+        ))}
+      </div>
+
+      <div className={styles.listHead}>
+        <h2 className={styles.listTitle}>
+          {DISH_SEGMENT_LABELS[segment]} ({week ? shown.length.toLocaleString("en-AU") : "—"})
+        </h2>
+        <label className={styles.sortWrap}>
+          <span className={styles.srOnly}>Sort by</span>
+          <select
+            className={styles.sortSelect}
+            value={sort}
+            onChange={(e) => setSort(e.target.value as DishSort)}
+          >
+            {DISH_SORTS.map((o) => (
+              <option key={o} value={o}>
+                {DISH_SORT_LABELS[o]}
+              </option>
+            ))}
+          </select>
+          <span className={styles.sortIcon}>
+            <ChevronDownIcon />
+          </span>
+        </label>
+      </div>
+
       {error ? (
         <div className={styles.state}>
           <p className={styles.stateText}>{error}</p>
@@ -262,9 +332,11 @@ export default function MenuPerformancePage() {
         <p className={styles.state}>
           {searching
             ? `No dish matches “${query.trim()}”.`
-            : filter === "all"
-              ? "Nothing was sold this week."
-              : `No ${DISH_FILTER_LABELS[filter].toLowerCase()} sold this week.`}
+            : segment === "zero"
+              ? "Every dish sold at least once this week."
+              : filter === "all"
+                ? "Nothing was sold this week."
+                : `No ${DISH_FILTER_LABELS[filter].toLowerCase()} sold this week.`}
         </p>
       ) : (
         <>
@@ -273,10 +345,8 @@ export default function MenuPerformancePage() {
               <tr>
                 <th className={styles.thRank} scope="col">#</th>
                 <th className={styles.thDish} scope="col">Dish</th>
-                <th className={styles.thQty} scope="col">
-                  Qty Sold <span aria-hidden="true">▾</span>
-                </th>
-                <th className={styles.thDelta} scope="col">vs. Last Week</th>
+                <th className={styles.thQty} scope="col">Qty Sold</th>
+                {showDelta && <th className={styles.thDelta} scope="col">vs. Last Week</th>}
               </tr>
             </thead>
             <tbody>
@@ -285,9 +355,11 @@ export default function MenuPerformancePage() {
                   <td className={styles.tdRank}>{i + 1}</td>
                   <td className={styles.tdDish}>{d.name}</td>
                   <td className={styles.tdQty}>{d.qty.toLocaleString("en-AU")}</td>
-                  <td className={styles.tdDelta}>
-                    <DeltaCell pct={d.deltaPct} />
-                  </td>
+                  {showDelta && (
+                    <td className={styles.tdDelta}>
+                      <DeltaCell pct={d.deltaPct} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -101,6 +101,85 @@ export function filterDishes(dishes: DishSales[], filter: DishFilter, query: str
   });
 }
 
+/**
+ * The four cuts of one tab's dishes, as the row of chips under the tabs.
+ *
+ * The list used to be one long ranking, most sold first, so the dishes nobody
+ * ordered — the ones worth asking about — sat at the very bottom of a hundred
+ * rows. Each cut is now a tap away.
+ */
+export type DishSegment = "all" | "best" | "low" | "zero";
+
+export const DISH_SEGMENTS: DishSegment[] = ["all", "best", "low", "zero"];
+
+export const DISH_SEGMENT_LABELS: Record<DishSegment, string> = {
+  all: "All Items",
+  best: "Best Sellers",
+  low: "Low Sellers",
+  zero: "Zero Sales",
+};
+
+/** How many of the top sellers count as best. */
+export const BEST_SELLER_COUNT = 10;
+
+/**
+ * The share of the dishes that sold at all, from the bottom, that count as low.
+ * A share rather than a fixed count so it scales with the menu and with Food
+ * versus Drinks; a dish already among the best is never also low.
+ */
+export const LOW_SELLER_SHARE = 0.2;
+
+export function segmentDishes(dishes: DishSales[]): Record<DishSegment, DishSales[]> {
+  const sold = dishes
+    .filter((d) => d.qty > 0)
+    .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+  const best = sold.slice(0, BEST_SELLER_COUNT);
+  const lowCount = Math.ceil(sold.length * LOW_SELLER_SHARE);
+  return {
+    all: dishes,
+    best,
+    low: sold.slice(Math.max(best.length, sold.length - lowCount)),
+    zero: dishes.filter((d) => d.qty <= 0),
+  };
+}
+
+export type DishSort = "most" | "least" | "az" | "za";
+
+export const DISH_SORTS: DishSort[] = ["most", "least", "az", "za"];
+
+export const DISH_SORT_LABELS: Record<DishSort, string> = {
+  most: "Most Sold",
+  least: "Least Sold",
+  az: "A → Z",
+  za: "Z → A",
+};
+
+/**
+ * Each cut opens in the order it is read in: the best from the top, the low
+ * from the very least, and the zeros — all tied at nothing — by name.
+ */
+export const DEFAULT_DISH_SORT: Record<DishSegment, DishSort> = {
+  all: "most",
+  best: "most",
+  low: "least",
+  zero: "az",
+};
+
+export function sortDishes(dishes: DishSales[], sort: DishSort): DishSales[] {
+  const byName = (a: DishSales, b: DishSales) => a.name.localeCompare(b.name);
+  const sorted = [...dishes];
+  switch (sort) {
+    case "most":
+      return sorted.sort((a, b) => b.qty - a.qty || byName(a, b));
+    case "least":
+      return sorted.sort((a, b) => a.qty - b.qty || byName(a, b));
+    case "az":
+      return sorted.sort(byName);
+    case "za":
+      return sorted.sort((a, b) => byName(b, a));
+  }
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DOWS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
