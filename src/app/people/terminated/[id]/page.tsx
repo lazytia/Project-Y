@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
@@ -169,7 +170,9 @@ export default function TerminatedEmployeeDetailPage() {
         const notes: HrNote[] = notesSnap.docs.map((d) => {
           const data = d.data() as Record<string, unknown>;
           const fields = (data.fields ?? {}) as Record<string, string>;
-          const body = fields.summary ?? fields.details ?? fields.note ?? "—";
+          // The add-note forms write capitalised labels ("Title", "Details");
+          // the lower-case keys were never written, so every note read "—".
+          const body = fields.Title || fields.Details || fields.summary || fields.details || "—";
           return {
             id: d.id,
             kind: String(data.kind ?? "Note"),
@@ -511,8 +514,13 @@ function DocModal({
             <ul className={styles.modalList}>
               {hrNotes.map((n) => (
                 <li key={n.id} className={styles.modalListRow}>
-                  <span>{n.kind}</span>
-                  <span>{n.body}</span>
+                  <span>
+                    {n.kind}
+                    {n.body !== "—" && ` — ${n.body}`}
+                  </span>
+                  <Link className={styles.modalListLink} href={`/people/hr-notes/${n.id}`}>
+                    View
+                  </Link>
                 </li>
               ))}
             </ul>

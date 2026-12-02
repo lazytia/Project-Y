@@ -54,6 +54,7 @@ type StaffDoc = {
   firstName?: string;
   lastName?: string;
   role?: string;
+  status?: string;
 };
 
 type Member = {
@@ -224,7 +225,9 @@ export default function HrNotesPage() {
               firstName,
               lastName,
               role: d.role === "manager" ? "Manager" : "Staff",
-              active: true,
+              // Terminated staff stay on this list: their notes are the record
+              // of what happened and must still be found by name afterwards.
+              active: (d.status ?? "").toLowerCase() !== "terminated",
             };
           });
 
@@ -489,14 +492,14 @@ export default function HrNotesPage() {
                         <p className={styles.empName}>{m.firstName} {m.lastName}</p>
                         <p className={styles.empSub}>
                           <span>{m.role}</span>
-                          {m.active && (
-                            <>
-                              <span className={styles.dotSep} aria-hidden="true">·</span>
-                              <span className={styles.activeText}>
-                                <span className={styles.dotGreen} aria-hidden="true" />
-                                Active
-                              </span>
-                            </>
+                          <span className={styles.dotSep} aria-hidden="true">·</span>
+                          {m.active ? (
+                            <span className={styles.activeText}>
+                              <span className={styles.dotGreen} aria-hidden="true" />
+                              Active
+                            </span>
+                          ) : (
+                            <span className={styles.terminatedText}>Terminated</span>
                           )}
                         </p>
                       </div>

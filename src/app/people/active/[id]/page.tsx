@@ -571,7 +571,7 @@ export default function EmployeeDetailPage() {
     if (!staff || deleting) return;
     setMenuOpen(false);
     const ok = window.confirm(
-      `Delete ${staff.name}'s record?\n\nThe record comes off every list and the employee's HR notes and any open notice go with it. A copy is filed where an owner can get it back. Use this only for mistakes; use "Terminate" for real departures.`,
+      `Delete ${staff.name}'s record?\n\nThe record comes off every list and any open notice goes with it. Their HR notes stay on file. A copy is filed where an owner can get it back. Use this only for mistakes; use "Terminate" for real departures.`,
     );
     if (!ok) return;
     setDeleting(true);
@@ -580,16 +580,17 @@ export default function EmployeeDetailPage() {
       // The copy goes first: a record that cannot be archived is one that
       // must not be deleted. See lib/staff-archive.
       await archiveStaffRecord(db, staff.uid, user, "active-employee");
-      // Sweep any related rows keyed on the employee's uid so we don't
-      // leave dangling notice_given / hr_notes docs behind.
-      const [noticeSnap, hrSnap] = await Promise.all([
-        getDocs(query(collection(db, "notice_given"), where("employeeUid", "==", staff.uid))),
-        getDocs(query(collection(db, "hr_notes"), where("employeeUid", "==", staff.uid))),
-      ]);
-      if (!noticeSnap.empty || !hrSnap.empty) {
+      // An open notice is a countdown that means nothing without them, so it
+      // goes. HR notes do not: they are the record of what happened, which
+      // has to outlast the employee, and the archive copy above holds only
+      // the staff document — deleting them here lost them for good. Each note
+      // carries the employee's name, so it still reads on HR Notes.
+      const noticeSnap = await getDocs(
+        query(collection(db, "notice_given"), where("employeeUid", "==", staff.uid)),
+      );
+      if (!noticeSnap.empty) {
         const batch = writeBatch(db);
         noticeSnap.docs.forEach((d) => batch.delete(d.ref));
-        hrSnap.docs.forEach((d) => batch.delete(d.ref));
         await batch.commit();
       }
       await deleteDoc(doc(db, "staff_onboarding", staff.uid));

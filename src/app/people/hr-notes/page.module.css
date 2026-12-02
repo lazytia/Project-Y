@@ -448,6 +448,11 @@
   font-weight: 600;
 }
 
+.terminatedText {
+  color: var(--color-fg-muted);
+  font-weight: 600;
+}
+
 .dotGreen {
   width: 6px;
   height: 6px;
