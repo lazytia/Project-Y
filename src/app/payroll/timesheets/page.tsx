@@ -215,8 +215,11 @@ function rangeForPreset(preset: DatePreset): { start: string; end: string } {
     return { start: mon, end: isoSundayOfWeek(mon) };
   }
   if (preset === "last-30") return { start: addDaysISO(today, -29), end: today };
-  // last-7 (default)
-  return { start: addDaysISO(today, -6), end: today };
+  // last-7 (default): last week's Monday to Sunday — the pay week being
+  // checked — rather than the seven days ending today, which straddled two
+  // pay weeks and pulled in the one still running.
+  const lastMonday = addDaysISO(isoMondayOf(today), -7);
+  return { start: lastMonday, end: isoSundayOfWeek(lastMonday) };
 }
 
 export default function TimesheetsPage() {
