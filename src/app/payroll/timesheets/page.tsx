@@ -905,12 +905,13 @@ export default function TimesheetsPage() {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data?.error ?? `Push failed (${res.status})`);
-            const unmatched =
-              Array.isArray(data.unmatchedStaff) && data.unmatchedStaff.length > 0
-                ? ` Unmatched: ${data.unmatchedStaff.join(", ")}.`
+            const newStaff =
+              Array.isArray(data.newStaff) && data.newStaff.length > 0
+                ? ` New rows added for ${data.newStaff.join(", ")} — fill in their visa type and rates in the sheet.`
                 : "";
+            const staffCount = (data.matchedStaff ?? 0) + (Array.isArray(data.newStaff) ? data.newStaff.length : 0);
             setPushMessage(
-              `${data.title ?? "Pay History"} written to Google Sheets (${data.matchedStaff ?? 0} staff, ${data.shiftCount ?? 0} shifts).${unmatched}`,
+              `${data.title ?? "Pay History"} written to Google Sheets (${staffCount} staff, ${data.shiftCount ?? 0} shifts).${newStaff}`,
             );
             if (typeof data.sheetUrl === "string" && data.sheetUrl.startsWith("https://")) {
               window.open(data.sheetUrl, "_blank", "noopener,noreferrer");

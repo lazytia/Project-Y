@@ -124,6 +124,30 @@ export function payHistoryTitle(startISO: string, endISO: string): string {
   return `Pay History (${isoToSheetDate(startISO)} - ${isoToSheetDate(endISO)})`;
 }
 
+/**
+ * The template's Total row formulas, moved to a new block that has `extra`
+ * more employee rows than the template.
+ *
+ * A straight copy of the Total row shifts every reference by the same amount,
+ * which is right for a block the same height and wrong for a taller one: the
+ * SUMs would start `extra` rows late and miss the top of the roster. So rows
+ * above the template's last employee move with the block, and that row and
+ * everything below it move a further `extra`, which stretches each SUM down
+ * over the added rows. Absolute rows stay put, as a paste would leave them.
+ */
+function shiftTotalRowFormula(
+  formula: string,
+  templateLastEmployeeRow: number,
+  offset: number,
+  extra: number,
+): string {
+  return formula.replace(/(?<![A-Za-z])(\$?[A-Z]{1,3})(\$?)(\d+)/g, (ref, col, abs, row) => {
+    if (abs) return ref;
+    const r = Number(row);
+    return `${col}${r + offset + (r >= templateLastEmployeeRow ? extra : 0)}`;
+  });
+}
+
 function isTotalRow(row: unknown[]): boolean {
   const first = row[0];
   return typeof first === "string" && /^\s*total\s*:?\s*$/i.test(first);
@@ -230,10 +254,19 @@ function pickPayHistoryBlocks(
 // Where the matching lives, so it can be run on its own; the push route still imports it from here.
 export { matchSheetEmployee } from "@/lib/payroll-name-match";
 
+/**
+ * @param newEmployees People who worked the week but have no row in the sheet
+ *   yet — someone newly hired. They go in as rows of their own under the
+ *   roster, named as Square names them so next week's push finds them, with
+ *   their hours. Visa type, rates and tax are left blank for the owner: the
+ *   sheet has never held them, and a guessed rate would be read as the real
+ *   one. Once filled in, next week copies them forward like everyone else.
+ */
 export async function pushPayHistoryToSheet(
   startISO: string,
   endISO: string,
   hoursBySheetEmployee: Map<string, PayHistoryEmployeeHours>,
+  newEmployees: PayHistoryEmployeeHours[] = [],
 ): Promise<PushPayHistoryResult> {
   const spreadsheetId = process.env.PAYROLL_SHEET_ID ?? DEFAULT_SHEET_ID;
   const tab = process.env.PAYROLL_SHEET_NAME ?? DEFAULT_TAB_NAME;
@@ -265,11 +298,20 @@ export async function pushPayHistoryToSheet(
   const sheetId = tabMeta?.properties?.sheetId ?? DEFAULT_TAB_GID;
 
   // Blank row, then title — immediately after the last block's Total row. The
-  // height comes from the template, which is what actually gets copied.
+  // height comes from the template, which is what actually gets copied, plus
+  // a row for each new employee.
   const newTitleRow = appendAfter.totalRow + 3;
   const firstEmpRow = newTitleRow + 2;
-  const blockHeight = template.totalRow - template.titleRow + 1;
   const destStartIndex = newTitleRow - 1;
+  const extra = newEmployees.length;
+  const templateLastEmpIndex = template.employees[template.employees.length - 1].row;
+  /** Template rows from the title down to the last employee, inclusive. */
+  const rosterHeight = templateLastEmpIndex - template.titleRow + 1;
+  /** Whatever follows the last employee, down to and including Total. */
+  const tailHeight = template.totalRow - templateLastEmpIndex;
+  /** 1-based row of the first new employee, straight under the roster. */
+  const firstNewEmpRow = newTitleRow + rosterHeight;
+  const newTotalRow = template.totalRow + (destStartIndex - template.titleRow) + extra + 1;
 
   const employeesToWrite = template.employees.map((emp) => {
     const fixed = fixedPayrollRow(emp.name);
@@ -290,38 +332,66 @@ export async function pushPayHistoryToSheet(
     };
   });
 
+  const copyRows = (srcStart: number, srcEnd: number, destStart: number, destEnd: number) => ({
+    copyPaste: {
+      source: {
+        sheetId,
+        startRowIndex: srcStart,
+        endRowIndex: srcEnd,
+        startColumnIndex: 0,
+        endColumnIndex: BLOCK_COLUMN_COUNT,
+      },
+      destination: {
+        sheetId,
+        startRowIndex: destStart,
+        endRowIndex: destEnd,
+        startColumnIndex: 0,
+        endColumnIndex: BLOCK_COLUMN_COUNT,
+      },
+      pasteType: "PASTE_NORMAL" as const,
+    },
+  });
+
+  // The Total row's formulas as the template has them, to restate once the
+  // block is taller than the template (see shiftTotalRowFormula).
+  const templateTotalFormulas =
+    extra > 0
+      ? (((
+          await sheets.spreadsheets.values.get({
+            spreadsheetId,
+            range: `'${tab}'!A${template.totalRow + 1}:S${template.totalRow + 1}`,
+            valueRenderOption: "FORMULA",
+          })
+        ).data.values ?? [])[0] ?? []) as unknown[]
+      : [];
+
   // Copy the entire previous Pay History block (title merge, header colours,
-  // alternating employee row fills, total-row peach background, formulas).
+  // alternating employee row fills, total-row peach background, formulas) —
+  // in two halves around the end of the roster, with the last employee's row
+  // repeated in between for each new employee, so their rows come with the
+  // same formulas and fill as everyone else's.
+  const rosterEnd = destStartIndex + rosterHeight;
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
     requestBody: {
       requests: [
-        {
-          copyPaste: {
-            source: {
-              sheetId,
-              startRowIndex: template.titleRow,
-              endRowIndex: template.totalRow + 1,
-              startColumnIndex: 0,
-              endColumnIndex: BLOCK_COLUMN_COUNT,
-            },
-            destination: {
-              sheetId,
-              startRowIndex: destStartIndex,
-              endRowIndex: destStartIndex + blockHeight,
-              startColumnIndex: 0,
-              endColumnIndex: BLOCK_COLUMN_COUNT,
-            },
-            pasteType: "PASTE_NORMAL",
-          },
-        },
+        copyRows(template.titleRow, templateLastEmpIndex + 1, destStartIndex, rosterEnd),
+        ...(extra > 0
+          ? [copyRows(templateLastEmpIndex, templateLastEmpIndex + 1, rosterEnd, rosterEnd + extra)]
+          : []),
+        copyRows(
+          templateLastEmpIndex + 1,
+          template.totalRow + 1,
+          rosterEnd + extra,
+          rosterEnd + extra + tailHeight,
+        ),
       ],
     },
   });
 
   // Leave the split blank for the owner. The Total row keeps its SUMs, so
   // the column adds itself up again as soon as they start filling it in.
-  const lastEmpRow = firstEmpRow + employeesToWrite.length - 1;
+  const lastEmpRow = firstEmpRow + employeesToWrite.length - 1 + extra;
   await sheets.spreadsheets.values.clear({
     spreadsheetId,
     range: `'${tab}'!${MANUAL_SPLIT_COLUMNS.first}${firstEmpRow}:${MANUAL_SPLIT_COLUMNS.last}${lastEmpRow}`,
@@ -355,6 +425,41 @@ export async function pushPayHistoryToSheet(
     });
   }
 
+  for (let i = 0; i < extra; i += 1) {
+    const emp = newEmployees[i];
+    const row = firstNewEmpRow + i;
+    // The repeated row arrives with the last employee's own details on it;
+    // only the formulas belong to the new person.
+    hourUpdates.push(
+      { range: `'${tab}'!A${row}:D${row}`, values: [[emp.sheetName, "", "", ""]] },
+      {
+        range: `'${tab}'!${COLUMN.weekHours}${row}:${COLUMN.premiumHours}${row}`,
+        values: [[emp.weekHours || 0, emp.premiumHours || 0]],
+      },
+      {
+        range: `'${tab}'!${COLUMN.totalHours}${row}`,
+        values: [[`=${COLUMN.weekHours}${row}+${COLUMN.premiumHours}${row}`]],
+      },
+      { range: `'${tab}'!${COLUMN.tax}${row}`, values: [[""]] },
+      { range: `'${tab}'!S${row}`, values: [[""]] },
+    );
+  }
+
+  if (extra > 0) {
+    const offset = destStartIndex - template.titleRow;
+    hourUpdates.push({
+      range: `'${tab}'!A${newTotalRow}:S${newTotalRow}`,
+      values: [
+        Array.from({ length: BLOCK_COLUMN_COUNT }, (_, c) => {
+          const cell = templateTotalFormulas[c];
+          return typeof cell === "string" && cell.startsWith("=")
+            ? shiftTotalRowFormula(cell, templateLastEmpIndex + 1, offset, extra)
+            : (cell ?? "");
+        }),
+      ],
+    });
+  }
+
   await sheets.spreadsheets.values.batchUpdate({
     spreadsheetId,
     requestBody: {
@@ -366,7 +471,7 @@ export async function pushPayHistoryToSheet(
   return {
     title,
     startRow: newTitleRow,
-    employeeCount: employeesToWrite.length,
+    employeeCount: employeesToWrite.length + extra,
     sheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit#gid=${sheetId}&range=A${newTitleRow}`,
   };
 }

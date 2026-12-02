@@ -117,36 +117,39 @@ export async function POST(req: NextRequest) {
 
     const byTeam = aggregateHoursByTeamMember(shifts, teamMembers, premiumDay);
     const hoursBySheetEmployee = new Map<string, PayHistoryEmployeeHours>();
-    const unmatched: string[] = [];
+    // Nobody in the sheet goes by this name — someone new. They get a row of
+    // their own under their Square name rather than being left out of the
+    // week, which is what being reported as "unmatched" used to mean.
+    const newEmployees = new Map<string, PayHistoryEmployeeHours>();
 
     for (const [teamMemberId, hours] of byTeam) {
       const display = teamMemberDisplayName(teamMembers[teamMemberId], teamMemberId);
       const sheetName = matchSheetEmployee(display, sheetEmployees);
-      if (!sheetName) {
-        unmatched.push(display);
-        continue;
-      }
-      const existing = hoursBySheetEmployee.get(sheetName);
+      const into = sheetName ? hoursBySheetEmployee : newEmployees;
+      const key = sheetName ?? display;
+      const existing = into.get(key);
       if (existing) {
         existing.weekHours += hours.weekHours;
         existing.premiumHours += hours.premiumHours;
       } else {
-        hoursBySheetEmployee.set(sheetName, {
-          sheetName,
+        into.set(key, {
+          sheetName: key,
           weekHours: hours.weekHours,
           premiumHours: hours.premiumHours,
         });
       }
     }
 
-    const result = await pushPayHistoryToSheet(startDate, endDate, hoursBySheetEmployee);
+    const result = await pushPayHistoryToSheet(startDate, endDate, hoursBySheetEmployee, [
+      ...newEmployees.values(),
+    ]);
 
     return NextResponse.json({
       ok: true,
       ...result,
       shiftCount: shifts.length,
       matchedStaff: hoursBySheetEmployee.size,
-      unmatchedStaff: unmatched,
+      newStaff: [...newEmployees.keys()],
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Push to Google failed.";
