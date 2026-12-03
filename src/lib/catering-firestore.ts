@@ -13,6 +13,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import {
   CATERING_DETAILS_KEYS,
   type CateringDetailsOverride,
+  type CateringMenuEdit,
   type CateringOrder,
 } from "@/lib/catering-orders";
 
@@ -38,6 +39,7 @@ function toDoc(order: CateringOrder) {
       qty: m.qty,
       unitPrice: m.unitPrice ?? null,
       category: m.category ?? null,
+      modifiers: m.modifiers ?? [],
     })),
     fulfillmentType: order.fulfillmentType ?? null,
     companyName: order.companyName ?? null,
@@ -275,6 +277,23 @@ const DETAILS_COLLECTION = "catering_details";
  * here and overlaid on the Square order on read (see applyDetailsOverride in
  * lib/catering-orders). A document holds only the fields the owner has set.
  */
+/** An owner's stored item list, keeping only well-formed lines. */
+function readMenuEdit(raw: unknown): CateringMenuEdit[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CateringMenuEdit[] = [];
+  for (const line of raw) {
+    if (!line || typeof line !== "object") continue;
+    const { name, qty, modifiers } = line as Record<string, unknown>;
+    if (typeof name !== "string" || !name.trim()) continue;
+    if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 1) continue;
+    const mods = Array.isArray(modifiers)
+      ? modifiers.filter((m): m is string => typeof m === "string" && m.trim() !== "")
+      : [];
+    out.push({ name, qty, ...(mods.length > 0 ? { modifiers: mods } : {}) });
+  }
+  return out;
+}
+
 function toDetailsOverride(data: DocumentData | undefined): CateringDetailsOverride | null {
   if (!data) return null;
   const out: CateringDetailsOverride = {};
@@ -288,6 +307,8 @@ function toDetailsOverride(data: DocumentData | undefined): CateringDetailsOverr
   if (typeof data.utensilsCount === "number" && Number.isFinite(data.utensilsCount)) {
     out.utensilsCount = data.utensilsCount;
   }
+  const menu = readMenuEdit(data.menu);
+  if (menu.length > 0) out.menu = menu;
   return Object.keys(out).length > 0 ? out : null;
 }
 

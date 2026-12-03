@@ -20,7 +20,17 @@ export type CateringMenuLine = {
   qty: number;
   /** Per-unit price in dollars, if known (used when computing totals). */
   unitPrice?: number;
+  /**
+   * The options chosen on this item — "Normal", "Add Fresh Wasabi" — as the
+   * kitchen screen shows them, under the dish. Square sends them as modifiers
+   * of the line, and they used to be listed as lines of their own, each "x 1":
+   * the order read as more dishes than it was and the total counted them.
+   */
+  modifiers?: string[];
 };
+
+/** An item as an owner corrects it in our app: no price, Square keeps those. */
+export type CateringMenuEdit = { name: string; qty: number; modifiers?: string[] };
 
 /** Shape posted by the new full-page form to /api/catering-orders. */
 export type CateringOrderForm = {
@@ -65,6 +75,8 @@ export type CateringOrder = {
   utensilsCount?: number;
   dietaryNotes?: string;
   readyByTime?: string;
+  /** True when the items shown are an owner's correction, not Square's lines. */
+  menuEdited?: boolean;
   /**
    * Set by the server when the caller may not see prices: `totalAmount` is 0
    * and no line has a `unitPrice`. The page reads this rather than guessing
@@ -106,6 +118,8 @@ export type CateringDetailsPatch = {
   utensilsCount?: number | null;
   /** 24h "HH:MM" from <input type="time">; the server turns it into the label. */
   readyByTime?: string | null;
+  /** The whole item list, replacing Square's on screen. */
+  menu?: CateringMenuEdit[] | null;
 };
 
 /** What is stored: the same fields, with a human label for the ready-by time. */
@@ -124,6 +138,7 @@ export const CATERING_DETAILS_KEYS = [
   "deliveryAddress",
   "utensilsCount",
   "readyByTime",
+  "menu",
 ] as const satisfies readonly (keyof CateringDetailsPatch)[];
 
 /**
@@ -154,6 +169,10 @@ export function applyDetailsOverride(
   }
   if (typeof override.utensilsCount === "number") next.utensilsCount = override.utensilsCount;
   if (override.readyByTime) next.readyByTime = override.readyByTime;
+  if (override.menu && override.menu.length > 0) {
+    next.menu = override.menu.map((line) => ({ ...line }));
+    next.menuEdited = true;
+  }
   return next;
 }
 

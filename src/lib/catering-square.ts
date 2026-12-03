@@ -268,22 +268,18 @@ function menuFor(o: SqOrder): CateringMenuLine[] {
       : totalCents > 0
         ? totalCents / 100 / safeQty
         : undefined;
-    lines.push({ name, qty: safeQty, unitPrice });
-
-    // Include modifiers as separate line items (e.g. "Extra Disposable Utensils")
-    for (const mod of li.modifiers ?? []) {
-      if (!mod.name) continue;
-      const modQty = mod.quantity ? parseInt(mod.quantity, 10) : 1;
-      const safeModQty = Number.isFinite(modQty) && modQty > 0 ? modQty : 1;
-      const modBaseCents = moneyToDollars(mod.basePriceMoney) * 100;
-      const modTotalCents = moneyToDollars(mod.totalPriceMoney) * 100;
-      const modUnitPrice = modBaseCents > 0
-        ? modBaseCents / 100
-        : modTotalCents > 0
-          ? modTotalCents / 100 / safeModQty
-          : undefined;
-      lines.push({ name: mod.name, qty: safeModQty, unitPrice: modUnitPrice });
-    }
+    // The options go under the dish they were chosen on, as the kitchen screen
+    // shows them. Listed as lines of their own they read as dishes — "Normal
+    // x 1" under "Edamame x 2" — and the item total counted every one.
+    // A modifier's quantity is per unit of the dish, so it is shown only when
+    // it says more than once.
+    const modifiers = (li.modifiers ?? [])
+      .filter((mod) => mod.name?.trim())
+      .map((mod) => {
+        const q = mod.quantity ? parseInt(mod.quantity, 10) : 1;
+        return Number.isFinite(q) && q > 1 ? `${mod.name!.trim()} x ${q}` : mod.name!.trim();
+      });
+    lines.push({ name, qty: safeQty, unitPrice, ...(modifiers.length > 0 ? { modifiers } : {}) });
   }
   return lines;
 }

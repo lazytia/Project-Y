@@ -9,6 +9,7 @@ import { isStrictOwner } from "@/lib/permissions";
 import {
   type CateringDetailsPatch,
   type CateringFulfillmentType,
+  type CateringMenuEdit,
   type CateringOrder,
   clearCateringSchedule,
   daysUntil,
@@ -36,7 +37,14 @@ function fmtDate(iso: string): string {
 }
 
 /** Which of the owner-only inline editors is open (the schedule one is separate). */
-type DetailsEditor = "contact" | "utensils";
+type DetailsEditor = "contact" | "utensils" | "menu";
+
+/** One item row in the owner's item editor, as typed: options comma-separated. */
+type MenuDraft = { name: string; qty: string; options: string };
+
+function toMenuDraft(lines: CateringMenuEdit[]): MenuDraft[] {
+  return lines.map((m) => ({ name: m.name, qty: String(m.qty), options: (m.modifiers ?? []).join(", ") }));
+}
 
 function prettyPayment(s: string | undefined): string {
   switch (s) {
@@ -186,6 +194,7 @@ export default function CateringOrderDetailPage() {
   const [draftPhone, setDraftPhone] = useState("");
   const [draftEmail, setDraftEmail] = useState("");
   const [draftUtensils, setDraftUtensils] = useState("");
+  const [draftMenu, setDraftMenu] = useState<MenuDraft[]>([]);
 
   useEffect(() => {
     if (!params?.orderId || !user) return;
@@ -402,6 +411,44 @@ export default function CateringOrderDetailPage() {
     void saveDetails(next === current ? {} : { utensilsCount: next === "" ? null : Number(next) });
   }
 
+  function startMenuEdit() {
+    if (!order) return;
+    setDraftMenu(toMenuDraft(order.menu));
+    setDetailsError(null);
+    setDetailsEditing("menu");
+  }
+
+  function updateDraftLine(index: number, change: Partial<MenuDraft>) {
+    setDraftMenu((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  }
+
+  function handleSaveMenu() {
+    if (!order) return;
+    const rows = draftMenu.filter((row) => row.name.trim() || row.options.trim());
+    const menu: CateringMenuEdit[] = [];
+    for (const row of rows) {
+      const name = row.name.trim();
+      const qty = Number(row.qty);
+      if (!name) {
+        setDetailsError("Every item needs a name.");
+        return;
+      }
+      if (!Number.isInteger(qty) || qty < 1) {
+        setDetailsError(`${name}: the quantity must be a whole number, 1 or more.`);
+        return;
+      }
+      const modifiers = row.options.split(",").map((o) => o.trim()).filter(Boolean);
+      menu.push({ name, qty, ...(modifiers.length > 0 ? { modifiers } : {}) });
+    }
+    if (menu.length === 0) {
+      setDetailsError("Add at least one item, or use Reset to Square.");
+      return;
+    }
+    const unchanged =
+      JSON.stringify(toMenuDraft(menu)) === JSON.stringify(toMenuDraft(order.menu));
+    void saveDetails(unchanged ? {} : { menu });
+  }
+
   /** Drop our override so the order shows Square's own slot again. */
   async function handleResetSchedule() {
     if (!user || !params?.orderId || !order || scheduleSaving) return;
@@ -419,6 +466,7 @@ export default function CateringOrderDetailPage() {
     }
   }
 
+  // Dishes only: an option is part of the dish it was chosen on, not another one.
   const totalMeals = useMemo(() => {
     if (!order) return 0;
     return order.menu.reduce((sum, m) => sum + (m.qty ?? 0), 0);
@@ -726,15 +774,124 @@ export default function CateringOrderDetailPage() {
       <section className={styles.section}>
         <div className={styles.sectionIcon}><ClipboardIcon /></div>
         <div className={styles.sectionBody}>
-          <p className={styles.sectionTitle}>ORDER DETAILS</p>
-          <ul className={styles.itemList}>
-            {order.menu.map((m, idx) => (
-              <li key={`${m.name}-${idx}`} className={styles.itemLine}>
-                <span className={styles.itemName}>{m.name}</span>
-                <span className={styles.itemQty}>x {m.qty}</span>
-              </li>
-            ))}
-          </ul>
+          <div className={styles.scheduleHead}>
+            <p className={styles.sectionTitle}>ORDER DETAILS</p>
+            {canEditDetails && detailsEditing !== "menu" && (
+              <button type="button" className={styles.scheduleEditBtn} onClick={startMenuEdit}>
+                <EditIcon /> Edit
+              </button>
+            )}
+          </div>
+
+          {detailsEditing === "menu" ? (
+            <div className={styles.scheduleEditor}>
+              {draftMenu.map((row, idx) => (
+                <div key={idx} className={styles.menuEditRow}>
+                  <div className={styles.menuEditMain}>
+                    <input
+                      className={styles.scheduleInput}
+                      value={row.name}
+                      maxLength={120}
+                      placeholder="Item"
+                      aria-label={`Item ${idx + 1}`}
+                      autoComplete="off"
+                      onChange={(e) => updateDraftLine(idx, { name: e.target.value })}
+                    />
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={9999}
+                      step={1}
+                      className={`${styles.scheduleInput} ${styles.menuEditQty}`}
+                      value={row.qty}
+                      aria-label={`Quantity of item ${idx + 1}`}
+                      onChange={(e) => updateDraftLine(idx, { qty: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className={styles.menuEditRemove}
+                      aria-label={`Remove item ${idx + 1}`}
+                      onClick={() => setDraftMenu((rows) => rows.filter((_, i) => i !== idx))}
+                    >
+                      &times;
+                    </button>
+                  </div>
+                  <input
+                    className={`${styles.scheduleInput} ${styles.menuEditOptions}`}
+                    value={row.options}
+                    maxLength={400}
+                    placeholder="Options (comma-separated)"
+                    aria-label={`Options for item ${idx + 1}`}
+                    autoComplete="off"
+                    onChange={(e) => updateDraftLine(idx, { options: e.target.value })}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                className={styles.menuEditAdd}
+                onClick={() => setDraftMenu((rows) => [...rows, { name: "", qty: "1", options: "" }])}
+              >
+                + Add item
+              </button>
+              {detailsError && <p className={styles.scheduleError}>{detailsError}</p>}
+              <div className={styles.scheduleActions}>
+                <button
+                  type="button"
+                  className={styles.scheduleSaveBtn}
+                  disabled={detailsSaving}
+                  onClick={handleSaveMenu}
+                >
+                  {detailsSaving ? "Saving…" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  className={styles.scheduleCancelBtn}
+                  disabled={detailsSaving}
+                  onClick={() => { setDetailsEditing(null); setDetailsError(null); }}
+                >
+                  Cancel
+                </button>
+                {order.menuEdited && (
+                  <button
+                    type="button"
+                    className={styles.scheduleResetBtn}
+                    disabled={detailsSaving}
+                    onClick={() => void saveDetails({ menu: null })}
+                  >
+                    Reset to Square
+                  </button>
+                )}
+              </div>
+              <p className={styles.scheduleHint}>
+                Saved in our app only — the Square order and its total are never changed.
+              </p>
+            </div>
+          ) : (
+            <>
+              <ul className={styles.itemList}>
+                {order.menu.map((m, idx) => (
+                  <li key={`${m.name}-${idx}`} className={styles.itemLine}>
+                    <span className={styles.itemName}>
+                      {m.name}
+                      {m.modifiers && m.modifiers.length > 0 && (
+                        <span className={styles.itemMods}>
+                          {m.modifiers.map((mod, i) => (
+                            <span key={`${mod}-${i}`} className={styles.itemMod}>{mod}</span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                    <span className={styles.itemQty}>x {m.qty}</span>
+                  </li>
+                ))}
+              </ul>
+              {order.menuEdited && (
+                <p className={styles.scheduleBadge}>Items edited in app · Square unchanged</p>
+              )}
+            </>
+          )}
           <div className={styles.orderTotalRow}>
             {order.pricesHidden ? (
               // No price to total, so the row just counts what is in the order.
