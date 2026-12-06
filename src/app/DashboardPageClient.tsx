@@ -124,7 +124,19 @@ function PaymentTile({
   );
 }
 
-export default function DashboardPageClient({
+// TEMPORARY test marker — remove once the test is done.
+export default function DashboardPageClient(
+  props: Parameters<typeof DashboardBody>[0],
+) {
+  return (
+    <>
+      <p className={styles.testMarker}>11</p>
+      <DashboardBody {...props} />
+    </>
+  );
+}
+
+function DashboardBody({
   sessionDashboard = null,
   initialManagerCache = null,
   initialOwnerCache = null,
