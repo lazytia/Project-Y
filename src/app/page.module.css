@@ -496,11 +496,3 @@
 }
 .bestName { flex: 1; color: var(--color-fg); font-size: var(--font-size-sm); }
 .bestSales { color: var(--color-fg); font-weight: 700; font-size: var(--font-size-sm); }
-
-/* TEMPORARY test marker — remove once the test is done. */
-.testMarker {
-  margin: 0 0 var(--space-4);
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  text-align: center;
-}
