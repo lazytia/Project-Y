@@ -305,6 +305,13 @@ export type BlockedDate = {
   seating?: BlockSeating;
   startTime?: string | null;
   endTime?: string | null;
+  /**
+   * Set when the block caps the slot rather than closing it: guests can keep
+   * booking until this many more have, then it shows full.
+   */
+  guestLimit?: number | null;
+  /** Seats the capped slot has left, as the booking platform counts them now. */
+  remainingGuests?: number | null;
   createdAt?: FirestoreTimestamp;
 };
 
@@ -316,7 +323,18 @@ export type BlockedDateCreateInput = {
   seating: BlockSeating;
   startTime?: string;
   endTime?: string;
+  /** Leave out to close the slot; a number caps it at that many more guests. */
+  guestLimit?: number;
 };
+
+/** "Limited to 5 more · 3 left", or null for a block that closes the slot. */
+export function describeGuestLimit(b: BlockedDate): string | null {
+  if (!b.guestLimit) return null;
+  const left = b.remainingGuests;
+  return left == null
+    ? `Limited to ${b.guestLimit} more`
+    : `Limited to ${b.guestLimit} more · ${left} left`;
+}
 
 /** What a block covers, e.g. "12:00 PM – 1:00 PM · Indoor". */
 export function describeBlock(b: BlockedDate): string {

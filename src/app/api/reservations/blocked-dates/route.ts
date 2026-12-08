@@ -93,12 +93,23 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Optional cap: the slot stays bookable until this many more guests have
+  // booked. Absent, the block closes the slot as before.
+  let guestLimit: number | undefined;
+  if (body.guestLimit !== undefined && body.guestLimit !== null && body.guestLimit !== "") {
+    const n = Number(body.guestLimit);
+    if (!Number.isInteger(n) || n < 1 || n > 999) {
+      return NextResponse.json({ error: "guestLimit must be a whole number from 1 to 999." }, { status: 400 });
+    }
+    guestLimit = n;
+  }
+
   const reason = String(body.reason ?? "").trim() || "Blocked";
   const branch = String(body.branch ?? "all");
 
   const res = await callBooking<{ id?: string }>("/blocked-dates", {
     method: "POST",
-    body: { date, reason, branch, timeslot, seating, startTime, endTime },
+    body: { date, reason, branch, timeslot, seating, startTime, endTime, guestLimit },
   });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
 

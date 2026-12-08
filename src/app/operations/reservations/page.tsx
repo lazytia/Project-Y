@@ -17,6 +17,7 @@ import {
   createReservation,
   deleteBlockedDate,
   describeBlock,
+  describeGuestLimit,
   fetchBlockedDates,
   fetchReservationsForDate,
   fetchUpcomingBlockedDates,
@@ -357,7 +358,7 @@ export default function ReservationsPage() {
               <li key={b.id} className={styles.blockRow}>
                 <span className={styles.blockIcon}><BlockIcon size={16} /></span>
                 <span className={styles.blockText}>
-                  {describeBlock(b)} · <strong>BLOCKED</strong>
+                  {describeBlock(b)} · <strong>{describeGuestLimit(b) ?? "BLOCKED"}</strong>
                 </span>
                 <button
                   type="button"
@@ -919,6 +920,9 @@ function BlockAvailabilityModal({
   const timeOptions = useMemo(() => serviceTimeOptions(service, date, branch), [service, date, branch]);
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  // Empty closes the slot; a number keeps it on sale for that many more guests.
+  const [guestLimit, setGuestLimit] = useState("");
+  const guestLimitNumber = guestLimit.trim() === "" ? null : Number(guestLimit);
   // A time only means something within one service on one day, so changing
   // either invalidates the pair. Upstream would happily store the stale one
   // as a window falling outside trading hours, which blocks nothing at all.
@@ -960,6 +964,13 @@ function BlockAvailabilityModal({
       setError("The end time has to be after the start time.");
       return;
     }
+    if (
+      guestLimitNumber !== null &&
+      (!Number.isInteger(guestLimitNumber) || guestLimitNumber < 1 || guestLimitNumber > 999)
+    ) {
+      setError("The guest limit has to be a whole number from 1 to 999, or left empty.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -972,8 +983,10 @@ function BlockAvailabilityModal({
         // scopes take whatever the area chips say.
         seating: scope === "service" ? "all" : seating,
         ...(scope === "time" ? { startTime, endTime } : {}),
+        ...(guestLimitNumber !== null ? { guestLimit: guestLimitNumber } : {}),
       };
       await createBlockedDate(user, input);
+      setGuestLimit("");
       // Stays open on purpose: the new block lands in the list below, which
       // both confirms it took and puts the undo one tap away.
       await Promise.all([onChanged(), loadUpcoming()]);
@@ -1089,12 +1102,38 @@ function BlockAvailabilityModal({
           </div>
         )}
 
+        {/* A slot that is nearly full rather than full: it stays on sale until
+            this many more guests have booked, counting from what is booked
+            now, then shows FULL like any other block. */}
+        <div className={styles.blockField}>
+          <span className={styles.blockFieldLabel}>Guest limit (optional)</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={999}
+            step={1}
+            className={styles.blockInput}
+            placeholder="Empty = block completely"
+            value={guestLimit}
+            onChange={(e) => setGuestLimit(e.target.value)}
+          />
+        </div>
+
         {error ? <p className={styles.error}>{error}</p> : null}
 
         <button type="button" className={styles.blockCta} onClick={submit} disabled={submitting}>
-          {submitting ? "Blocking…" : "Block Availability →"}
+          {submitting
+            ? "Saving…"
+            : guestLimitNumber
+              ? `Limit to ${guestLimitNumber} more guests →`
+              : "Block Availability →"}
         </button>
-        <p className={styles.blockNote}>Blocked times appear as FULL on the booking side.</p>
+        <p className={styles.blockNote}>
+          {guestLimitNumber
+            ? `Guests can still book until ${guestLimitNumber} more have booked, then it shows FULL.`
+            : "Blocked times appear as FULL on the booking side."}
+        </p>
 
         <section className={styles.manageSection}>
           <p className={styles.blockHeading}>Currently blocked</p>
@@ -1109,7 +1148,10 @@ function BlockAvailabilityModal({
                     <span className={styles.manageDate}>
                       {fmtHeaderDate(b.date)} {b.date.slice(0, 4)}
                     </span>
-                    <span className={styles.manageDesc}>{describeBlock(b)}</span>
+                    <span className={styles.manageDesc}>
+                      {describeBlock(b)}
+                      {describeGuestLimit(b) ? ` · ${describeGuestLimit(b)}` : ""}
+                    </span>
                   </span>
                   <button
                     type="button"
