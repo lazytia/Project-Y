@@ -367,8 +367,10 @@ export default function TimesheetsPage() {
     setBusy(true);
     setFetchError(null);
     try {
+      if (!user) return;
       const res = await fetch(
         `/api/payroll/timesheets?startDate=${encodeURIComponent(startISO)}&endDate=${encodeURIComponent(endISO)}${opts?.fresh ? "&fresh=1" : ""}`,
+        { headers: { Authorization: `Bearer ${await user.getIdToken()}` } },
       );
       const data = await res.json().catch(() => ({}));
       if (superseded()) return;
@@ -396,7 +398,7 @@ export default function TimesheetsPage() {
         setLoading(false);
       }
     }
-  }, [startISO, endISO]);
+  }, [startISO, endISO, user]);
 
   useEffect(() => {
     if (authLoading || !allowed || !startISO || !endISO) return;

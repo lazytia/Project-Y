@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { verifyAuth } from "@/lib/booking-api";
+import { OWNER_USERNAMES } from "@/lib/permissions";
 import { fetchMergedTimesheetShifts } from "@/lib/timesheet-shifts-server";
 import { squareEnv } from "@/lib/square";
+import { emailToUsername } from "@/lib/username";
 
 /**
  * GET /api/payroll/timesheets?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
@@ -10,6 +13,11 @@ import { squareEnv } from "@/lib/square";
  *   2. Local overrides in Firestore `timesheet_edits`
  *   3. App backfills in Firestore `timesheet_extra_shifts`
  *   4. Owner-dismissed Square shifts in `timesheet_dismissed`
+ *
+ * Owners only, as the pages that read it are. It answered anyone who asked
+ * for a while — every shift's times and hourly rate and every name, to an
+ * anonymous request — because the middleware lets /api/* through and the
+ * owner check only ever ran in the browser.
  */
 export const dynamic = "force-dynamic";
 
@@ -27,6 +35,12 @@ const timesheetsCache = new Map<
 >();
 
 export async function GET(req: NextRequest) {
+  const auth = await verifyAuth(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!OWNER_USERNAMES.has(emailToUsername(auth.email).toLowerCase())) {
+    return NextResponse.json({ error: "Owner only." }, { status: 403 });
+  }
+
   const url = new URL(req.url);
   const startDate = url.searchParams.get("startDate") ?? "";
   const endDate = url.searchParams.get("endDate") ?? "";
