@@ -4,7 +4,7 @@
  */
 import { squareClient, squareEnv } from "@/lib/square";
 import { adminDb } from "@/lib/firebase-admin";
-import { rateForDateISO, readStaffRates, type StaffRates } from "@/lib/staff-rates";
+import { rateForDateISO, ratesOn, readStaffRates, type RateSet, type StaffRates } from "@/lib/staff-rates";
 import { snapClockWindow } from "@/lib/timesheet-rounding";
 import { hoursOfWindow, isImplausibleClockWindow } from "@/lib/timesheet-window";
 
@@ -36,6 +36,13 @@ export type TimesheetTeamMember = {
    * could work another one.
    */
   inactive?: boolean;
+  /**
+   * The rates on their profile as of the range's last day. Shifts carry the
+   * rate each one was priced at, but only for the kinds of day worked: someone
+   * with no Saturday in the range had no Saturday rate to show, though one
+   * was set.
+   */
+  rates?: RateSet;
 };
 
 function round2(n: number): number {
@@ -416,6 +423,11 @@ export async function fetchMergedTimesheetShifts(
       rateIndex.nameByTeamMemberId[id] ??
       rateIndex.nameByStaffId[staffIdByTeamMember[id] ?? ""];
     if (name) teamMembers[id] = name;
+  }
+
+  for (const [id, member] of Object.entries(teamMembers)) {
+    const rates = staffRates[id];
+    if (rates) teamMembers[id] = { ...member, rates: ratesOn(rates, endDate) };
   }
 
   return { shifts: merged, teamMembers };

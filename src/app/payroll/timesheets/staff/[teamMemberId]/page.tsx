@@ -52,7 +52,12 @@ type ShiftFromApi = {
   clockedStartAt?: string | null;
   clockedEndAt?: string | null;
 };
-type TeamMemberFromApi = { firstName?: string; lastName?: string };
+type TeamMemberFromApi = {
+  firstName?: string;
+  lastName?: string;
+  /** Profile rates as of the range's last day, when the profile has any. */
+  rates?: { weekday: number | null; saturday: number | null };
+};
 type EditDoc = {
   shiftId: string;
   dateISO: string;
@@ -233,7 +238,16 @@ function applyEditToShift(s: ShiftFromApi, edit: EditDoc | undefined): ShiftFrom
     hours: hoursOfWindow(edit.startAt, edit.endAt),
   };
 }
-function memberRates(shifts: ShiftFromApi[]): { weekday: number | null; saturday: number | null } {
+/**
+ * The rates to show on a staff card: what their shifts were actually priced
+ * at, and for a kind of day they did not work in the range, the rate on their
+ * profile — otherwise a week without a Saturday read "— (Sat)" as though none
+ * had been set.
+ */
+function memberRates(
+  shifts: ShiftFromApi[],
+  profile?: TeamMemberFromApi["rates"],
+): { weekday: number | null; saturday: number | null } {
   let weekday: number | null = null;
   let saturday: number | null = null;
   for (const s of shifts) {
@@ -244,7 +258,7 @@ function memberRates(shifts: ShiftFromApi[]): { weekday: number | null; saturday
     if (dow === 6) saturday = rate;
     else if (weekday == null) weekday = rate;
   }
-  return { weekday, saturday };
+  return { weekday: weekday ?? profile?.weekday ?? null, saturday: saturday ?? profile?.saturday ?? null };
 }
 
 function useSplitStaffLayout(): boolean {
@@ -744,6 +758,7 @@ export default function StaffDetailPage() {
             const selected = staff.teamMemberId === teamMemberId;
             const staffRates = memberRates(
               shifts.filter((s) => s.teamMemberId === staff.teamMemberId && !dismissed.has(s.id)),
+              teamMembers[staff.teamMemberId]?.rates,
             );
 
             if (selected) {
