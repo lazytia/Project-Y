@@ -13,6 +13,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { isOwnerOrChef, STRICT_OWNER_USERNAMES } from "@/lib/permissions";
 import { emailToUsername } from "@/lib/username";
 import { ROUTES } from "@/lib/routes";
+import { LEAVING_REASONS } from "@/lib/terminate-staff";
 import Splash from "@/components/Splash";
 import CalendarPicker from "@/components/CalendarPicker";
 import styles from "./page.module.css";
@@ -24,14 +25,7 @@ import styles from "./page.module.css";
 
 type StaffMember = { uid: string; name: string; position: string };
 
-const REASONS = [
-  "Returning Home",
-  "Resigned",
-  "Personal Reasons",
-  "Better Opportunity",
-  "Relocation",
-  "Other",
-] as const;
+const REASONS = LEAVING_REASONS;
 
 const FAR_FUTURE = "2030-12-31";
 const NOTE_MAX = 300;

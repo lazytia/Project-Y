@@ -42,7 +42,7 @@ import {
   type OwnerRequest,
 } from "@/lib/staff-owner-requests";
 import { actorNameOf } from "@/lib/permissions";
-import { terminateStaff } from "@/lib/terminate-staff";
+import { LEAVING_REASONS, leavingReasonLabel, terminateStaff } from "@/lib/terminate-staff";
 import { personalEmailOf } from "@/lib/username";
 import { VISA_WINDOW_DAYS } from "@/lib/hr-windows";
 import { ONBOARDING_STEP_ICONS } from "@/lib/onboarding-steps";
@@ -497,7 +497,10 @@ export default function EmployeeDetailPage() {
         "Their record moves to Terminated and their login stops working at once.",
     );
     if (!ok) return;
-    await handleConfirmTermination(lastDay || todayIso());
+    // The request holds the reason as its label; split "Other — …" back apart.
+    const asked = terminateRequest.reason || leavingReasonLabel(notice?.reasonForLeaving ?? "", notice?.reasonForLeavingOther ?? "");
+    const other = asked.startsWith("Other — ") ? asked.slice("Other — ".length) : "";
+    await handleConfirmTermination(lastDay || todayIso(), other ? "Other" : asked, other);
   }
 
   async function handleKeepAfterRequest() {
@@ -522,16 +525,18 @@ export default function EmployeeDetailPage() {
     }
   }
 
-  async function handleConfirmTermination(lastDayISO: string) {
+  async function handleConfirmTermination(lastDayISO: string, reason: string, reasonOther: string) {
     if (!staff || terminating) return;
     setTerminating(true);
+    // The reason as chosen in the dialog, which starts from the notice's.
+    const withReason = { ...(notice ?? {}), reasonForLeaving: reason, reasonForLeavingOther: reasonOther };
     try {
       if (!canTerminate) {
         await requestStaffTerminate({
           db: getDb(),
           uid: staff.uid,
           staffName: staff.name,
-          reason: notice?.reasonForLeaving ?? "",
+          reason: leavingReasonLabel(reason, reasonOther),
           lastWorkingDay: lastDayISO,
           actor: user,
         });
@@ -539,7 +544,7 @@ export default function EmployeeDetailPage() {
           status: "pending",
           requestedAt: new Date(),
           requestedByName: actorNameOf(user),
-          reason: notice?.reasonForLeaving ?? "",
+          reason: leavingReasonLabel(reason, reasonOther),
           lastWorkingDay: lastDayISO,
           decidedAt: null,
           decidedByName: "",
@@ -555,7 +560,7 @@ export default function EmployeeDetailPage() {
         db: getDb(),
         uid: staff.uid,
         lastWorkingDayISO: lastDayISO,
-        notice,
+        notice: withReason,
         actor: user,
       });
       setTerminateOpen(false);
@@ -1268,6 +1273,8 @@ export default function EmployeeDetailPage() {
         <TerminateModal
           staff={staff}
           defaultDate={notice?.lastWorkingDay || ""}
+          defaultReason={notice?.reasonForLeaving ?? ""}
+          defaultReasonOther={notice?.reasonForLeavingOther ?? ""}
           submitting={terminating}
           onClose={() => (terminating ? undefined : setTerminateOpen(false))}
           onConfirm={handleConfirmTermination}
@@ -1494,16 +1501,22 @@ function InfoRow({
 function TerminateModal({
   staff,
   defaultDate,
+  defaultReason,
+  defaultReasonOther,
   submitting,
   onClose,
   onConfirm,
 }: {
   staff: Staff;
   defaultDate: string;
+  defaultReason: string;
+  defaultReasonOther: string;
   submitting: boolean;
   onClose: () => void;
-  onConfirm: (lastDayISO: string) => void;
+  onConfirm: (lastDayISO: string, reason: string, reasonOther: string) => void;
 }) {
+  const [reason, setReason] = useState(defaultReason);
+  const [reasonOther, setReasonOther] = useState(defaultReasonOther);
   const [lastDayISO, setLastDayISO] = useState<string>(() => {
     if (defaultDate) return defaultDate;
     const d = new Date();
@@ -1585,6 +1598,31 @@ function TerminateModal({
             />
           </div>
           <p className={styles.sheetHint}>This should be the employee&apos;s final day of work.</p>
+
+          <div className={styles.sheetDivider} aria-hidden="true" />
+
+          <p className={styles.sheetFieldLabel}>REASON FOR LEAVING</p>
+          <select
+            className={styles.sheetSelect}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            disabled={submitting}
+          >
+            <option value="">Select a reason</option>
+            {LEAVING_REASONS.map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+          {reason === "Other" && (
+            <input
+              className={styles.sheetInput}
+              value={reasonOther}
+              maxLength={120}
+              placeholder="What was the reason?"
+              onChange={(e) => setReasonOther(e.target.value)}
+              disabled={submitting}
+            />
+          )}
         </section>
 
         <div className={styles.sheetInfoBox}>
@@ -1607,7 +1645,7 @@ function TerminateModal({
           <button
             type="button"
             className={styles.sheetConfirmBtn}
-            onClick={() => onConfirm(lastDayISO)}
+            onClick={() => onConfirm(lastDayISO, reason, reasonOther)}
             disabled={submitting || !lastDayISO}
           >
             {submitting ? "Terminating…" : "Confirm Termination"}

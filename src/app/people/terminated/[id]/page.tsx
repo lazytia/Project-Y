@@ -8,6 +8,7 @@ import { getDb } from "@/lib/firebase";
 import { useAuth } from "@/components/AuthProvider";
 import { useBackToDashboard } from "@/hooks/useBackToDashboard";
 import { isOwner, isChef } from "@/lib/permissions";
+import { LEAVING_REASONS, leavingReasonLabel, saveLeavingReason } from "@/lib/terminate-staff";
 import { ROUTES } from "@/lib/routes";
 import {
   fmtDate,
@@ -55,6 +56,9 @@ type TerminatedStaff = {
   terminatedAt: Date | null;
   noticeGivenDate: string;
   reason: string;
+  /** The stored parts of the reason, to start the editor from. */
+  reasonBase: string;
+  reasonOther: string;
   rehireEligible: string;
   managerNotes: string;
   terminatedByName: string;
@@ -89,6 +93,11 @@ export default function TerminatedEmployeeDetailPage() {
 
   const [staff, setStaff] = useState<TerminatedStaff | null>(null);
   const [hrNotes, setHrNotes] = useState<HrNote[]>([]);
+  const [reasonEditing, setReasonEditing] = useState(false);
+  const [draftReason, setDraftReason] = useState("");
+  const [draftReasonOther, setDraftReasonOther] = useState("");
+  const [reasonSaving, setReasonSaving] = useState(false);
+  const [reasonError, setReasonError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [openDoc, setOpenDoc] = useState<DocKey | null>(null);
 
@@ -151,6 +160,8 @@ export default function TerminatedEmployeeDetailPage() {
           terminatedAt: tsToDate(raw.terminatedAt),
           noticeGivenDate: typeof raw.noticeGivenDate === "string" ? raw.noticeGivenDate : "",
           reason: reasonDisplayOf(raw),
+          reasonBase: typeof raw.reasonForLeaving === "string" ? raw.reasonForLeaving : "",
+          reasonOther: typeof raw.reasonForLeavingOther === "string" ? raw.reasonForLeavingOther : "",
           rehireEligible: typeof raw.rehireEligible === "string" ? raw.rehireEligible : "—",
           managerNotes:
             typeof raw.terminationManagerNotes === "string"
@@ -190,6 +201,38 @@ export default function TerminatedEmployeeDetailPage() {
       cancelled = true;
     };
   }, [allowed, params?.id, router]);
+
+  // Why they left, added or corrected after the fact. Owners only — the
+  // Firestore rules keep termination fields away from the chef.
+  const canEditReason = isOwner(user);
+
+  function startReasonEdit() {
+    if (!staff) return;
+    setDraftReason(staff.reasonBase);
+    setDraftReasonOther(staff.reasonOther);
+    setReasonError(null);
+    setReasonEditing(true);
+  }
+
+  async function handleSaveReason() {
+    if (!staff || !draftReason || reasonSaving) return;
+    setReasonSaving(true);
+    setReasonError(null);
+    try {
+      await saveLeavingReason(getDb(), staff.uid, draftReason, draftReasonOther);
+      setStaff({
+        ...staff,
+        reason: leavingReasonLabel(draftReason, draftReasonOther),
+        reasonBase: draftReason,
+        reasonOther: draftReason === "Other" ? draftReasonOther.trim() : "",
+      });
+      setReasonEditing(false);
+    } catch (err) {
+      setReasonError(err instanceof Error ? err.message : "Could not save the reason.");
+    } finally {
+      setReasonSaving(false);
+    }
+  }
 
   if (authLoading || !allowed) return <Splash />;
   if (notFound) {
@@ -287,7 +330,63 @@ export default function TerminatedEmployeeDetailPage() {
       <section className={styles.infoCard}>
         <InfoRow label="Notice Given Date" value={fmtDateWithDay(staff.noticeGivenDate)} />
         <InfoRow label="Last Working Day" value={fmtDateWithDay(staff.lastWorkingDate)} accent />
-        <InfoRow label="Reason for Leaving" value={staff.reason} />
+        {reasonEditing ? (
+          <div className={styles.reasonEditor}>
+            <span className={styles.infoLabel}>Reason for Leaving</span>
+            <select
+              className={styles.reasonField}
+              value={draftReason}
+              onChange={(e) => setDraftReason(e.target.value)}
+              disabled={reasonSaving}
+            >
+              <option value="">Select a reason</option>
+              {LEAVING_REASONS.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+            {draftReason === "Other" && (
+              <input
+                className={styles.reasonField}
+                value={draftReasonOther}
+                maxLength={120}
+                placeholder="What was the reason?"
+                onChange={(e) => setDraftReasonOther(e.target.value)}
+                disabled={reasonSaving}
+              />
+            )}
+            {reasonError && <p className={styles.reasonError}>{reasonError}</p>}
+            <div className={styles.reasonActions}>
+              <button
+                type="button"
+                className={styles.reasonSave}
+                onClick={() => void handleSaveReason()}
+                disabled={reasonSaving || !draftReason}
+              >
+                {reasonSaving ? "Saving…" : "Save"}
+              </button>
+              <button
+                type="button"
+                className={styles.reasonCancel}
+                onClick={() => { setReasonEditing(false); setReasonError(null); }}
+                disabled={reasonSaving}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.infoRow}>
+            <span className={styles.infoLabel}>Reason for Leaving</span>
+            <span className={styles.reasonValue}>
+              <span className={styles.infoValue}>{staff.reason}</span>
+              {canEditReason && (
+                <button type="button" className={styles.reasonEditBtn} onClick={startReasonEdit}>
+                  {staff.reason === "—" ? "Add" : "Edit"}
+                </button>
+              )}
+            </span>
+          </div>
+        )}
         <InfoRow label="Rehire Eligible" value={staff.rehireEligible || "—"} />
         <InfoRow label="Manager Notes" value={staff.managerNotes || "—"} />
         <InfoRow label="Terminated By" value={staff.terminatedByName} />

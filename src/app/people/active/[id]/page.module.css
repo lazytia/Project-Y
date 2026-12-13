@@ -1016,6 +1016,25 @@
   color: var(--color-fg-muted);
 }
 
+/* Reason for leaving, in the terminate sheet. */
+.sheetSelect,
+.sheetInput {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font: inherit;
+  font-size: var(--font-size-md);
+  color: var(--color-fg);
+}
+
+.sheetInput {
+  margin-top: var(--space-2);
+}
+
 .sheetInfoBox {
   display: grid;
   grid-template-columns: 24px 1fr;

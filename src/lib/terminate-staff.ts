@@ -21,6 +21,46 @@ import {
   type Firestore,
 } from "firebase/firestore";
 
+/** The reasons offered wherever a departure is recorded. */
+export const LEAVING_REASONS = [
+  "Returning Home",
+  "Resigned",
+  "Personal Reasons",
+  "Better Opportunity",
+  "Relocation",
+  "Other",
+] as const;
+
+/** "Other — moving to Melbourne" for Other with a note, the reason itself otherwise. */
+export function leavingReasonLabel(reason: string, other: string): string {
+  return reason === "Other" && other.trim() ? `Other — ${other.trim()}` : reason;
+}
+
+/**
+ * Record, or correct, why someone left — after they have gone.
+ *
+ * A termination made straight from the employee's page, with no notice on
+ * file, used to record no reason at all, and the Terminated list showed "—"
+ * with no way to fill it in. Owners only, by the Firestore rules.
+ */
+export async function saveLeavingReason(
+  db: Firestore,
+  uid: string,
+  reason: string,
+  other: string,
+): Promise<void> {
+  await setDoc(
+    doc(db, "staff_onboarding", uid),
+    {
+      reasonForLeaving: reason,
+      reasonForLeavingOther: reason === "Other" ? other.trim() : "",
+      terminationReason: leavingReasonLabel(reason, other),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
 /** What the notice said, where one was given. All of it is optional. */
 export type TerminationNotice = {
   noticeGivenDate?: string;
@@ -79,8 +119,7 @@ export async function terminateStaff(input: {
 
   const reasonBase = notice?.reasonForLeaving ?? "";
   const reasonOther = notice?.reasonForLeavingOther ?? "";
-  const reasonDisplay =
-    reasonBase === "Other" && reasonOther.trim() ? `Other — ${reasonOther.trim()}` : reasonBase;
+  const reasonDisplay = leavingReasonLabel(reasonBase, reasonOther);
 
   await setDoc(
     doc(db, "staff_onboarding", uid),
