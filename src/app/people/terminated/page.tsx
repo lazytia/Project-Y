@@ -409,7 +409,7 @@ export default function TerminatedEmployeesPage() {
                     </div>
                     <div className={styles.detailBlock}>
                       <span className={styles.detailLabel}>Reason</span>
-                      <span className={styles.detailValue}>{e.reason}</span>
+                      <span className={styles.detailReason} title={e.reason}>{e.reason}</span>
                     </div>
                   </div>
                 </div>

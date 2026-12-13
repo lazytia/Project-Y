@@ -247,9 +247,11 @@
   flex-shrink: 0;
 }
 
+/* The details column takes what it needs up to just under half the card, so
+   a long reason wraps instead of pushing the name off to a word per line. */
 .cardMain {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
   gap: var(--space-3);
   min-width: 0;
 }
@@ -294,6 +296,7 @@
   align-items: flex-end;
   text-align: right;
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .detailBlock {
@@ -313,6 +316,18 @@
   font-weight: 700;
   color: var(--color-fg);
   white-space: nowrap;
+}
+
+/* A reason can be a sentence: two lines here, the whole of it on their page. */
+.detailReason {
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-fg);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .chev {

@@ -283,9 +283,11 @@
   overflow: hidden;
 }
 
+/* Label at its own width, value in the rest: a long value (a reason written
+   out as a sentence) wraps on the right instead of crushing the label. */
 .infoRow {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
@@ -315,6 +317,11 @@
   align-items: baseline;
   gap: var(--space-2);
   justify-self: end;
+  min-width: 0;
+}
+
+.reasonValue .infoValue {
+  overflow-wrap: anywhere;
 }
 
 .reasonEditBtn {
