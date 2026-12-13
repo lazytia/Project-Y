@@ -64,7 +64,15 @@ const MAX = { location: 150, witness: 100, details: 500, bodyPart: 80, actionNot
 /** Owners first, then the head chef; chinglam is Chuck's second login, not a second person. */
 const REPORTER_USERNAMES = [...OWNER_USERNAMES, ...[...CHEF_USERNAMES].filter((u) => u !== "chinglam")];
 
-type Person = { id: string; name: string; sub: string };
+type Person = {
+  id: string;
+  name: string;
+  sub: string;
+  /** For someone who has left: their last working day, YYYY-MM-DD. */
+  lastDay?: string;
+  /** A muted line shown beside the name even when `sub` is hidden. */
+  note?: string;
+};
 
 type IncidentData = {
   reportedBy: string;
@@ -262,7 +270,10 @@ export default function IncidentReportForm({
           };
         });
 
-        // Employee involved: everyone on Active Employees.
+        // Employee involved: everyone on Active Employees, and anyone who has
+        // left since — an incident on someone's last shift is reported after
+        // they have been terminated, often the same day. Which of the leavers
+        // are offered depends on the incident's date (see `employeeOptions`).
         const employeeList: Person[] = rows
           .filter(({ raw }) => {
             const flags = staffOnboardingFlags(raw);
@@ -270,6 +281,23 @@ export default function IncidentReportForm({
           })
           .map(({ id, raw }) => ({ id, name: employeeLabel(raw), sub: str(raw.position) }))
           .sort((a, b) => a.name.localeCompare(b.name));
+        const leavers: Person[] = rows
+          .filter(({ raw }) => {
+            const flags = staffOnboardingFlags(raw);
+            const username = str(raw.username).toLowerCase();
+            return (
+              str(raw.status).toLowerCase() === "terminated" &&
+              !OWNER_USERNAMES.has(username) &&
+              isPastOnboarding(flags) &&
+              /^\d{4}-\d{2}-\d{2}$/.test(str(raw.lastWorkingDate))
+            );
+          })
+          .map(({ id, raw }) => {
+            const lastDay = str(raw.lastWorkingDate);
+            return { id, name: employeeLabel(raw), sub: str(raw.position), lastDay, note: `Last day ${fmtDate(lastDay)}` };
+          })
+          .sort((a, b) => a.name.localeCompare(b.name));
+        employeeList.push(...leavers);
 
         let next: Partial<IncidentData> = {};
         let nextEmployee = employeeIdParam;
@@ -333,6 +361,13 @@ export default function IncidentReportForm({
   }, [employeeIdParam, editNoteId, isEdit, user?.email]);
 
   const employee = employees.find((e) => e.id === employeeId) ?? null;
+  // Those who have left are offered only for an incident on or before their
+  // last working day — they were still on the team then. Whoever is already
+  // chosen stays, so an old report still reads back.
+  const employeeOptions = useMemo(
+    () => employees.filter((e) => !e.lastDay || e.lastDay >= date || e.id === employeeId),
+    [employees, date, employeeId],
+  );
   const isInjury = data.type === INJURY;
 
   function validate(): string[] {
@@ -480,7 +515,7 @@ export default function IncidentReportForm({
         </p>
         <Dropdown
           value={employeeId}
-          options={employees}
+          options={employeeOptions}
           placeholder="Select employee"
           withAvatar
           hideSub
@@ -885,6 +920,7 @@ function Dropdown({
                 >
                   <span>{o.name}</span>
                   {!hideSub && o.sub && <span className={styles.optionSub}>{o.sub}</span>}
+                  {o.note && <span className={styles.optionSub}>{o.note}</span>}
                 </button>
               </li>
             ))}
