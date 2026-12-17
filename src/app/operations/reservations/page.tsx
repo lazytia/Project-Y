@@ -580,10 +580,12 @@ function DetailModal({
       <div className={styles.sheet} onClick={(e) => e.stopPropagation()}>
         <button type="button" className={styles.sheetClose} onClick={onClose} aria-label="Close">×</button>
         <h2 className={styles.sheetName}>{reservation.name}</h2>
-        <p className={styles.sheetPhone}>
-          <PhoneIcon />
-          <a href={`tel:${reservation.phone}`}>{reservation.phone}</a>
-        </p>
+        {reservation.phone ? (
+          <p className={styles.sheetPhone}>
+            <PhoneIcon />
+            <a href={`tel:${reservation.phone}`}>{reservation.phone}</a>
+          </p>
+        ) : null}
 
         <div className={styles.factRow}>
           <FactIcon icon={<CalIcon />} label="Date" value={fmtLongDate(reservation.date)} />
@@ -601,6 +603,12 @@ function DetailModal({
           <FactIcon icon={<SeatIcon />} label="Seating" value={prettySeating(reservation.seating)} />
         </div>
 
+        {reservation.detailsRemoved ? (
+          <p className={styles.sectionEmpty}>
+            Guest details were removed 24 hours after the visit. This booking is view-only.
+          </p>
+        ) : (
+        <>
         <button type="button" className={styles.editBtn} onClick={onEdit}>
           <EditIcon />
           <span>Edit</span>
@@ -620,6 +628,8 @@ function DetailModal({
             <span>Cancelled</span>
           </button>
         </div>
+        </>
+        )}
       </div>
     </div>
 
@@ -700,7 +710,6 @@ function AddReservationModal({
   const [name, setName] = useState(editing?.name ?? "");
   const [company, setCompany] = useState(editing?.company ?? "");
   const [phone, setPhone] = useState(editing?.phone ?? "");
-  const [email] = useState(editing?.email ?? "");
   const [date, setDate] = useState(editing?.date ?? dateISO);
   const [time, setTime] = useState(editing?.time ?? "12:00");
   const [guests, setGuests] = useState<number>(editing?.count ?? 2);
@@ -724,7 +733,6 @@ function AddReservationModal({
       const basePayload = {
         name: name.trim(),
         phone: phone.trim(),
-        email: email.trim(),
         ...(company.trim() ? { company: company.trim() } : {}),
         date,
         time,

@@ -42,6 +42,8 @@ export type Reservation = {
   /** When the customer most recently edited their own booking. */
   customerUpdated?: boolean;
   customerUpdatedAt?: FirestoreTimestamp;
+  /** True once the booking platform has cleared the guest's details, 24h after the visit. */
+  detailsRemoved?: boolean;
 };
 
 /**
@@ -105,7 +107,6 @@ export function tsToDate(ts: FirestoreTimestamp): Date | null {
 export type ReservationCreateInput = {
   name: string;
   phone: string;
-  email: string;
   company?: string;
   date: string;
   time: string;
@@ -222,8 +223,16 @@ export async function fetchReservationsForDate(
   if (!res.ok) throw new Error(data?.error ?? `Failed (${res.status})`);
   // Normalised on the way in, so every screen downstream can compare against
   // one spelling instead of guessing which one the platform sent.
-  return ((data?.reservations ?? []) as Reservation[])
-    .map((r) => ({ ...r, status: normalizeReservationStatus(r.status) }))
+  // Past bookings come back without a phone (and with a shortened name) once
+  // the platform clears guest details, so default both to strings.
+  return ((data?.reservations ?? []) as Array<Reservation & { piiRemovedAt?: unknown }>)
+    .map(({ piiRemovedAt, ...r }) => ({
+      ...r,
+      name: r.name ?? "",
+      phone: r.phone ?? "",
+      status: normalizeReservationStatus(r.status),
+      detailsRemoved: Boolean(piiRemovedAt),
+    }))
     .sort((a, b) => a.time.localeCompare(b.time));
 }
 
