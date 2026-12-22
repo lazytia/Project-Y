@@ -61,6 +61,15 @@ export async function saveLeavingReason(
   );
 }
 
+/** Record, or correct, the day notice was given — after they have gone. */
+export async function saveNoticeGivenDate(db: Firestore, uid: string, iso: string): Promise<void> {
+  await setDoc(
+    doc(db, "staff_onboarding", uid),
+    { noticeGivenDate: iso, updatedAt: serverTimestamp() },
+    { merge: true },
+  );
+}
+
 /** What the notice said, where one was given. All of it is optional. */
 export type TerminationNotice = {
   noticeGivenDate?: string;

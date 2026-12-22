@@ -6,9 +6,10 @@ import { useParams, useRouter } from "next/navigation";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import { useAuth } from "@/components/AuthProvider";
+import EditableDateRow from "@/components/EditableDateRow";
 import { useBackToDashboard } from "@/hooks/useBackToDashboard";
 import { isOwner, isChef } from "@/lib/permissions";
-import { LEAVING_REASONS, leavingReasonLabel, saveLeavingReason } from "@/lib/terminate-staff";
+import { LEAVING_REASONS, leavingReasonLabel, saveLeavingReason, saveNoticeGivenDate } from "@/lib/terminate-staff";
 import { ROUTES } from "@/lib/routes";
 import {
   fmtDate,
@@ -328,7 +329,18 @@ export default function TerminatedEmployeeDetailPage() {
 
       <p className={styles.sectionLabel}>TERMINATION SUMMARY</p>
       <section className={styles.infoCard}>
-        <InfoRow label="Notice Given Date" value={fmtDateWithDay(staff.noticeGivenDate)} />
+        {canEditReason ? (
+          <EditableDateRow
+            label="Notice Given Date"
+            value={staff.noticeGivenDate}
+            onSave={async (iso) => {
+              await saveNoticeGivenDate(getDb(), staff.uid, iso);
+              setStaff((prev) => (prev ? { ...prev, noticeGivenDate: iso } : prev));
+            }}
+          />
+        ) : (
+          <InfoRow label="Notice Given Date" value={fmtDateWithDay(staff.noticeGivenDate)} />
+        )}
         <InfoRow label="Last Working Day" value={fmtDateWithDay(staff.lastWorkingDate)} accent />
         {reasonEditing ? (
           <div className={styles.reasonEditor}>

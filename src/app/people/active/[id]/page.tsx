@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   collection,
@@ -18,6 +18,7 @@ import {
 } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import { useAuth } from "@/components/AuthProvider";
+import EditableDateRow from "@/components/EditableDateRow";
 import { useBackToDashboard } from "@/hooks/useBackToDashboard";
 import { isOwner, isChef, isStrictOwner } from "@/lib/permissions";
 import { ROUTES } from "@/lib/routes";
@@ -523,6 +524,16 @@ export default function EmployeeDetailPage() {
     } finally {
       setTerminating(false);
     }
+  }
+
+  /** Correct the day the notice was given, on the notice itself. */
+  async function handleSaveNoticeGivenDate(iso: string) {
+    if (!notice) return;
+    await updateDoc(doc(getDb(), "notice_given", notice.id), {
+      noticeGivenDate: iso,
+      updatedAt: serverTimestamp(),
+    });
+    setNotice((prev) => (prev ? { ...prev, noticeGivenDate: iso } : prev));
   }
 
   async function handleConfirmTermination(lastDayISO: string, reason: string, reasonOther: string) {
@@ -1114,7 +1125,11 @@ export default function EmployeeDetailPage() {
         <>
           <p className={styles.sectionLabel}>NOTICE INFORMATION</p>
           <section className={styles.noticeInfoCard}>
-            <InfoRow label="Notice Given Date" value={fmtDateWithDay(notice.noticeGivenDate)} />
+            <EditableDateRow
+              label="Notice Given Date"
+              value={notice.noticeGivenDate}
+              onSave={handleSaveNoticeGivenDate}
+            />
             <InfoRow label="Last Working Day" value={fmtDateWithDay(notice.lastWorkingDay)} accent />
             <InfoRow label="Reason for Leaving" value={reasonDisplay} />
             <InfoRow label="Rehire Eligible" value={notice.rehireEligible || "—"} />
@@ -1522,18 +1537,6 @@ function TerminateModal({
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   });
-  const dateInputRef = useRef<HTMLInputElement | null>(null);
-
-  function openDatePicker() {
-    const el = dateInputRef.current;
-    if (!el) return;
-    // showPicker() opens the native OS date wheel — Safari added support
-    // in 16.4, Chrome/Edge earlier. If it's missing (older iOS), fall back
-    // to focusing the input which prompts the picker on tap-to-open.
-    const anyEl = el as HTMLInputElement & { showPicker?: () => void };
-    if (typeof anyEl.showPicker === "function") anyEl.showPicker();
-    else el.focus();
-  }
 
   return (
     <div
@@ -1583,18 +1586,17 @@ function TerminateModal({
             <span className={styles.sheetDateValue}>
               {fmtDateWithDay(lastDayISO)}
             </span>
-            <button type="button" className={styles.sheetEditBtn} onClick={openDatePicker} disabled={submitting}>
-              Edit
-            </button>
+            <span className={styles.sheetEditBtn} aria-hidden="true">Edit</span>
+            {/* The real input lies invisibly over the whole row, so a tap lands
+                on it directly. iPhones do not reliably open the date wheel when
+                a button asks for it through showPicker(). */}
             <input
-              ref={dateInputRef}
               type="date"
-              className={styles.sheetHiddenDate}
+              className={styles.sheetDateInput}
               value={lastDayISO}
-              onChange={(e) => setLastDayISO(e.target.value)}
+              onChange={(e) => { if (e.target.value) setLastDayISO(e.target.value); }}
               disabled={submitting}
-              aria-hidden="true"
-              tabIndex={-1}
+              aria-label="Last working date"
             />
           </div>
           <p className={styles.sheetHint}>This should be the employee&apos;s final day of work.</p>

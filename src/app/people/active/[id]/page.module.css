@@ -993,21 +993,41 @@
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 700;
-  cursor: pointer;
 }
 
-.sheetEditBtn:hover {
+.sheetDateRow:focus-within {
+  border-color: var(--color-warm);
+}
+
+.sheetDateRow:hover .sheetEditBtn {
   background: var(--color-warm-bg);
 }
 
-.sheetHiddenDate {
+/* Covers the row, unseen: what is tapped is the input itself. */
+.sheetDateInput {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   opacity: 0;
-  pointer-events: none;
-  width: 1px;
-  height: 1px;
-  right: 20px;
-  bottom: 6px;
+  /* At 16px iOS does not zoom the page in when the field takes focus. */
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+}
+
+/* Desktop Chrome opens the calendar only from its icon — make that the row. */
+.sheetDateInput::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
 .sheetHint {
