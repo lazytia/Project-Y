@@ -33,6 +33,10 @@
   text-align: right;
 }
 
+.valueAccent {
+  color: var(--color-warm);
+}
+
 .editPill {
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border);

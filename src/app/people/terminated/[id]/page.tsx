@@ -9,7 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import EditableDateRow from "@/components/EditableDateRow";
 import { useBackToDashboard } from "@/hooks/useBackToDashboard";
 import { isOwner, isChef } from "@/lib/permissions";
-import { LEAVING_REASONS, leavingReasonLabel, saveLeavingReason, saveNoticeGivenDate } from "@/lib/terminate-staff";
+import { LEAVING_REASONS, leavingReasonLabel, saveLeavingReason, saveDepartureDate } from "@/lib/terminate-staff";
 import { ROUTES } from "@/lib/routes";
 import {
   fmtDate,
@@ -215,6 +215,12 @@ export default function TerminatedEmployeeDetailPage() {
     setReasonEditing(true);
   }
 
+  async function handleSaveDate(field: "noticeGivenDate" | "lastWorkingDate", iso: string) {
+    if (!staff) return;
+    await saveDepartureDate(getDb(), staff.uid, field, iso);
+    setStaff((prev) => (prev ? { ...prev, [field]: iso } : prev));
+  }
+
   async function handleSaveReason() {
     if (!staff || !draftReason || reasonSaving) return;
     setReasonSaving(true);
@@ -333,15 +339,22 @@ export default function TerminatedEmployeeDetailPage() {
           <EditableDateRow
             label="Notice Given Date"
             value={staff.noticeGivenDate}
-            onSave={async (iso) => {
-              await saveNoticeGivenDate(getDb(), staff.uid, iso);
-              setStaff((prev) => (prev ? { ...prev, noticeGivenDate: iso } : prev));
-            }}
+            onSave={(iso) => handleSaveDate("noticeGivenDate", iso)}
           />
         ) : (
           <InfoRow label="Notice Given Date" value={fmtDateWithDay(staff.noticeGivenDate)} />
         )}
-        <InfoRow label="Last Working Day" value={fmtDateWithDay(staff.lastWorkingDate)} accent />
+        {canEditReason ? (
+          <EditableDateRow
+            label="Last Working Day"
+            value={staff.lastWorkingDate}
+            onSave={(iso) => handleSaveDate("lastWorkingDate", iso)}
+            accent
+            allowFuture
+          />
+        ) : (
+          <InfoRow label="Last Working Day" value={fmtDateWithDay(staff.lastWorkingDate)} accent />
+        )}
         {reasonEditing ? (
           <div className={styles.reasonEditor}>
             <span className={styles.infoLabel}>Reason for Leaving</span>

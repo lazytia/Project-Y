@@ -61,11 +61,16 @@ export async function saveLeavingReason(
   );
 }
 
-/** Record, or correct, the day notice was given — after they have gone. */
-export async function saveNoticeGivenDate(db: Firestore, uid: string, iso: string): Promise<void> {
+/** Record, or correct, one of the departure's dates — after they have gone. */
+export async function saveDepartureDate(
+  db: Firestore,
+  uid: string,
+  field: "noticeGivenDate" | "lastWorkingDate",
+  iso: string,
+): Promise<void> {
   await setDoc(
     doc(db, "staff_onboarding", uid),
-    { noticeGivenDate: iso, updatedAt: serverTimestamp() },
+    { [field]: iso, updatedAt: serverTimestamp() },
     { merge: true },
   );
 }
