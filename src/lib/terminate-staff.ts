@@ -61,16 +61,26 @@ export async function saveLeavingReason(
   );
 }
 
-/** Record, or correct, one of the departure's dates — after they have gone. */
-export async function saveDepartureDate(
+/** Whether they could be hired again, as the notice form asks it. */
+export const REHIRE_OPTIONS = ["Yes", "No", "Unsure"] as const;
+
+/** What can be filled in or corrected on a termination already made. */
+export type DepartureField =
+  | "noticeGivenDate"
+  | "lastWorkingDate"
+  | "rehireEligible"
+  | "terminationManagerNotes";
+
+/** Record, or correct, one detail of a departure — after they have gone. */
+export async function saveDepartureDetail(
   db: Firestore,
   uid: string,
-  field: "noticeGivenDate" | "lastWorkingDate",
-  iso: string,
+  field: DepartureField,
+  value: string,
 ): Promise<void> {
   await setDoc(
     doc(db, "staff_onboarding", uid),
-    { [field]: iso, updatedAt: serverTimestamp() },
+    { [field]: value, updatedAt: serverTimestamp() },
     { merge: true },
   );
 }

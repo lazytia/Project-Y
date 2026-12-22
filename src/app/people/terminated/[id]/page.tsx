@@ -7,9 +7,16 @@ import { collection, doc, getDoc, getDocs, query, where } from "firebase/firesto
 import { getDb } from "@/lib/firebase";
 import { useAuth } from "@/components/AuthProvider";
 import EditableDateRow from "@/components/EditableDateRow";
+import EditableTextRow from "@/components/EditableTextRow";
 import { useBackToDashboard } from "@/hooks/useBackToDashboard";
 import { isOwner, isChef } from "@/lib/permissions";
-import { LEAVING_REASONS, leavingReasonLabel, saveLeavingReason, saveDepartureDate } from "@/lib/terminate-staff";
+import {
+  LEAVING_REASONS,
+  REHIRE_OPTIONS,
+  leavingReasonLabel,
+  saveDepartureDetail,
+  saveLeavingReason,
+} from "@/lib/terminate-staff";
 import { ROUTES } from "@/lib/routes";
 import {
   fmtDate,
@@ -163,13 +170,13 @@ export default function TerminatedEmployeeDetailPage() {
           reason: reasonDisplayOf(raw),
           reasonBase: typeof raw.reasonForLeaving === "string" ? raw.reasonForLeaving : "",
           reasonOther: typeof raw.reasonForLeavingOther === "string" ? raw.reasonForLeavingOther : "",
-          rehireEligible: typeof raw.rehireEligible === "string" ? raw.rehireEligible : "—",
+          rehireEligible: typeof raw.rehireEligible === "string" ? raw.rehireEligible : "",
           managerNotes:
             typeof raw.terminationManagerNotes === "string"
               ? raw.terminationManagerNotes
               : typeof raw.managerNotes === "string"
                 ? raw.managerNotes
-                : "—",
+                : "",
           terminatedByName:
             typeof raw.terminatedByName === "string" ? raw.terminatedByName : "—",
         };
@@ -217,7 +224,7 @@ export default function TerminatedEmployeeDetailPage() {
 
   async function handleSaveDate(field: "noticeGivenDate" | "lastWorkingDate", iso: string) {
     if (!staff) return;
-    await saveDepartureDate(getDb(), staff.uid, field, iso);
+    await saveDepartureDetail(getDb(), staff.uid, field, iso);
     setStaff((prev) => (prev ? { ...prev, [field]: iso } : prev));
   }
 
@@ -412,8 +419,32 @@ export default function TerminatedEmployeeDetailPage() {
             </span>
           </div>
         )}
-        <InfoRow label="Rehire Eligible" value={staff.rehireEligible || "—"} />
-        <InfoRow label="Manager Notes" value={staff.managerNotes || "—"} />
+        {canEditReason ? (
+          <>
+            <EditableTextRow
+              label="Rehire Eligible"
+              value={staff.rehireEligible}
+              options={REHIRE_OPTIONS}
+              onSave={async (value) => {
+                await saveDepartureDetail(getDb(), staff.uid, "rehireEligible", value);
+                setStaff((prev) => (prev ? { ...prev, rehireEligible: value } : prev));
+              }}
+            />
+            <EditableTextRow
+              label="Manager Notes"
+              value={staff.managerNotes}
+              onSave={async (value) => {
+                await saveDepartureDetail(getDb(), staff.uid, "terminationManagerNotes", value);
+                setStaff((prev) => (prev ? { ...prev, managerNotes: value } : prev));
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <InfoRow label="Rehire Eligible" value={staff.rehireEligible || "—"} />
+            <InfoRow label="Manager Notes" value={staff.managerNotes || "—"} />
+          </>
+        )}
         <InfoRow label="Terminated By" value={staff.terminatedByName} />
         <InfoRow label="Termination Date" value={terminatedOn} accent last />
       </section>
