@@ -16,11 +16,17 @@ export default function EditableDateRow({
   label,
   value,
   onSave,
+  accent = false,
+  allowFuture = false,
 }: {
   label: string;
   /** YYYY-MM-DD, or "" when no date is on file. */
   value: string;
   onSave: (iso: string) => Promise<void>;
+  /** Show the date in the accent colour, as InfoRow does. */
+  accent?: boolean;
+  /** A last working day may still be ahead; a notice already given may not. */
+  allowFuture?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -29,7 +35,7 @@ export default function EditableDateRow({
   const shown = draft ?? value;
   const changed = draft !== null && draft !== value;
   // iOS shows dates past `max` on its wheel, so the limit is checked here too.
-  const inFuture = changed && shown > todayIso();
+  const inFuture = !allowFuture && changed && shown > todayIso();
 
   async function save() {
     if (!changed || !draft || inFuture || saving) return;
@@ -50,13 +56,13 @@ export default function EditableDateRow({
       <div className={styles.line}>
         <span className={styles.label}>{label}</span>
         <span className={styles.control}>
-          <span className={styles.value}>{fmtDateWithDay(shown)}</span>
+          <span className={`${styles.value} ${accent ? styles.valueAccent : ""}`}>{fmtDateWithDay(shown)}</span>
           <span className={styles.editPill} aria-hidden="true">{value ? "Edit" : "Add"}</span>
           <input
             type="date"
             className={styles.input}
             value={shown}
-            max={todayIso()}
+            max={allowFuture ? undefined : todayIso()}
             onChange={(e) => {
               if (!e.target.value) return;
               setDraft(e.target.value);
