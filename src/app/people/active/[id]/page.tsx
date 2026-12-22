@@ -18,6 +18,7 @@ import {
 } from "firebase/firestore";
 import { getDb } from "@/lib/firebase";
 import { useAuth } from "@/components/AuthProvider";
+import EditableDateRow from "@/components/EditableDateRow";
 import { useBackToDashboard } from "@/hooks/useBackToDashboard";
 import { isOwner, isChef, isStrictOwner } from "@/lib/permissions";
 import { ROUTES } from "@/lib/routes";
@@ -523,6 +524,16 @@ export default function EmployeeDetailPage() {
     } finally {
       setTerminating(false);
     }
+  }
+
+  /** Correct the day the notice was given, on the notice itself. */
+  async function handleSaveNoticeGivenDate(iso: string) {
+    if (!notice) return;
+    await updateDoc(doc(getDb(), "notice_given", notice.id), {
+      noticeGivenDate: iso,
+      updatedAt: serverTimestamp(),
+    });
+    setNotice((prev) => (prev ? { ...prev, noticeGivenDate: iso } : prev));
   }
 
   async function handleConfirmTermination(lastDayISO: string, reason: string, reasonOther: string) {
@@ -1114,7 +1125,11 @@ export default function EmployeeDetailPage() {
         <>
           <p className={styles.sectionLabel}>NOTICE INFORMATION</p>
           <section className={styles.noticeInfoCard}>
-            <InfoRow label="Notice Given Date" value={fmtDateWithDay(notice.noticeGivenDate)} />
+            <EditableDateRow
+              label="Notice Given Date"
+              value={notice.noticeGivenDate}
+              onSave={handleSaveNoticeGivenDate}
+            />
             <InfoRow label="Last Working Day" value={fmtDateWithDay(notice.lastWorkingDay)} accent />
             <InfoRow label="Reason for Leaving" value={reasonDisplay} />
             <InfoRow label="Rehire Eligible" value={notice.rehireEligible || "—"} />
