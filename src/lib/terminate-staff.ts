@@ -66,6 +66,9 @@ export const REHIRE_OPTIONS = ["Yes", "No", "Unsure"] as const;
 
 /** What can be filled in or corrected on a termination already made. */
 export type DepartureField =
+  /** Set by hand, and shown over the first clock-in. Never `startDate`: the
+   *  pay rate steps up by counting from that one. */
+  | "firstWorkingDate"
   | "noticeGivenDate"
   | "lastWorkingDate"
   | "rehireEligible"
