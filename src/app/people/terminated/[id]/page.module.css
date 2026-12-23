@@ -241,10 +241,18 @@
   text-align: left;
   cursor: pointer;
   font-family: var(--font-sans);
+  box-sizing: border-box;
+  text-decoration: none;
 }
 
 .linkRow:hover {
   background: var(--color-surface);
+}
+
+.linkRowStatic,
+.linkRowStatic:hover {
+  background: var(--color-bg);
+  cursor: default;
 }
 
 .linkRowIcon {
@@ -257,9 +265,12 @@
 }
 
 .linkRowValue {
+  min-width: 0;
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-fg);
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .chev {
