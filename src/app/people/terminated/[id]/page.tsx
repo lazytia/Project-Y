@@ -397,6 +397,8 @@ export default function TerminatedEmployeeDetailPage() {
 
       <p className={styles.sectionLabel}>TERMINATION SUMMARY</p>
       <section className={styles.infoCard}>
+        {/* Read-only: the pay rate steps up by counting from this date. */}
+        <InfoRow label="First Working Day" value={fmtDateWithDayFromTs(staff.startDate)} />
         {canEditReason ? (
           <EditableDateRow
             label="Notice Given Date"
