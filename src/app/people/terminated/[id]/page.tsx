@@ -80,6 +80,17 @@ type TerminatedStaff = {
   terminatedByName: string;
 };
 
+type FirstShift =
+  | { state: "loading" }
+  | { state: "error" }
+  | { state: "ready"; dateISO: string | null };
+
+function firstShiftLabel(shift: FirstShift): string {
+  if (shift.state === "loading") return "Loading…";
+  if (shift.state === "error") return "Could not load";
+  return shift.dateISO ? fmtDateWithDay(shift.dateISO) : "No clock-in record";
+}
+
 /** A stored calendar date, built in local time so no time zone can move it. */
 function isoToDate(iso: string): Date | null {
   const [y, m, d] = iso.split("-").map(Number);
@@ -126,6 +137,7 @@ export default function TerminatedEmployeeDetailPage() {
   const [draftReasonOther, setDraftReasonOther] = useState("");
   const [reasonSaving, setReasonSaving] = useState(false);
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [firstShift, setFirstShift] = useState<FirstShift>({ state: "loading" });
   const [notFound, setNotFound] = useState(false);
   const [openDoc, setOpenDoc] = useState<DocKey | null>(null);
 
@@ -238,6 +250,31 @@ export default function TerminatedEmployeeDetailPage() {
       cancelled = true;
     };
   }, [allowed, params?.id, router]);
+
+  // Their first clock-in comes from Square through the server, so it is asked
+  // for on its own: the page does not wait for it, or fail with it.
+  useEffect(() => {
+    const id = params?.id;
+    if (!allowed || !user || !id) return;
+    let cancelled = false;
+    setFirstShift({ state: "loading" });
+    (async () => {
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch(`/api/staff/first-shift?uid=${encodeURIComponent(id)}`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (!res.ok) throw new Error(`first-shift ${res.status}`);
+        const { dateISO } = (await res.json()) as { dateISO: string | null };
+        if (!cancelled) setFirstShift({ state: "ready", dateISO });
+      } catch {
+        if (!cancelled) setFirstShift({ state: "error" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [allowed, user, params?.id]);
 
   // Why they left, added or corrected after the fact. Owners only — the
   // Firestore rules keep termination fields away from the chef.
@@ -397,8 +434,7 @@ export default function TerminatedEmployeeDetailPage() {
 
       <p className={styles.sectionLabel}>TERMINATION SUMMARY</p>
       <section className={styles.infoCard}>
-        {/* Read-only: the pay rate steps up by counting from this date. */}
-        <InfoRow label="First Working Day" value={fmtDateWithDayFromTs(staff.startDate)} />
+        <InfoRow label="First Working Day" value={firstShiftLabel(firstShift)} />
         {canEditReason ? (
           <EditableDateRow
             label="Notice Given Date"
