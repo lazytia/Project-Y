@@ -18,6 +18,7 @@ import {
   saveLeavingReason,
 } from "@/lib/terminate-staff";
 import { ROUTES } from "@/lib/routes";
+import { readOnboardingSubmission, type TfnDeclaration } from "@/lib/onboarding-review";
 import {
   fmtDate,
   fmtDateWithDay,
@@ -53,6 +54,13 @@ type TerminatedStaff = {
   visaExpiry: Date | null;
   visaType: string;
   phone: string;
+  /** Their own address, "" when they never gave one — never the login. */
+  email: string;
+  legalName: string;
+  preferredName: string;
+  dateOfBirth: Date | null;
+  gender: string;
+  address: string;
   taxFileNumber: string;
   signatureDataUrl: string;
   bank: BankSuper;
@@ -71,6 +79,18 @@ type TerminatedStaff = {
   managerNotes: string;
   terminatedByName: string;
 };
+
+/** A stored calendar date, built in local time so no time zone can move it. */
+function isoToDate(iso: string): Date | null {
+  const [y, m, d] = iso.split("-").map(Number);
+  return y && m && d ? new Date(y, m - 1, d) : null;
+}
+
+/** "12 Example St, Newtown, NSW 2042", from what the TFN declaration holds. */
+function addressOf(tfn: TfnDeclaration): string {
+  const region = [tfn.state, tfn.postcode].filter(Boolean).join(" ");
+  return [tfn.homeAddress, tfn.suburb, region].filter(Boolean).join(", ");
+}
 
 function visaTypeOf(raw: Record<string, unknown>): string {
   if (typeof raw.visaType === "string" && raw.visaType.trim()) return raw.visaType.trim();
@@ -147,6 +167,9 @@ export default function TerminatedEmployeeDetailPage() {
           (typeof tfnBlock.taxFileNumber === "string" ? tfnBlock.taxFileNumber : "") ||
           (typeof raw.taxFileNumber === "string" ? raw.taxFileNumber : "");
 
+        // Read as the active page reads it, so the two show the same details.
+        const { personal, tfn } = readOnboardingSubmission(raw, fullNameOf(raw));
+
         const built: TerminatedStaff = {
           uid: snap.id,
           name: fullNameOf(raw),
@@ -156,6 +179,12 @@ export default function TerminatedEmployeeDetailPage() {
           visaExpiry: tsToDate(documents.visaExpiry ?? raw.visaExpiry ?? null),
           visaType: visaTypeOf(raw),
           phone: typeof raw.mobileNumber === "string" ? raw.mobileNumber : "",
+          email: personal.email,
+          legalName: [personal.firstName, personal.lastName].filter(Boolean).join(" "),
+          preferredName: personal.preferredName,
+          dateOfBirth: isoToDate(personal.dateOfBirth || tfn.dateOfBirth),
+          gender: personal.gender,
+          address: addressOf(tfn),
           taxFileNumber: tfnValue,
           signatureDataUrl:
             typeof tfnBlock.signatureDataUrl === "string" ? tfnBlock.signatureDataUrl : "",
@@ -339,6 +368,32 @@ export default function TerminatedEmployeeDetailPage() {
           <span className={styles.chev} aria-hidden="true">›</span>
         </button>
       )}
+
+      {/* Shown even when empty: anyone who joined before onboarding asked for
+          a personal address has none, and a missing row would not say so. */}
+      {staff.email ? (
+        <a className={styles.linkRow} href={`mailto:${staff.email}`}>
+          <MailIcon />
+          <span className={styles.linkRowLabel}>Email</span>
+          <span className={styles.linkRowValue}>{staff.email}</span>
+          <span className={styles.chev} aria-hidden="true">›</span>
+        </a>
+      ) : (
+        <div className={`${styles.linkRow} ${styles.linkRowStatic}`}>
+          <MailIcon />
+          <span className={styles.linkRowLabel}>Email</span>
+          <span className={styles.linkRowLabel}>Not on file</span>
+        </div>
+      )}
+
+      <p className={styles.sectionLabel}>PERSONAL DETAILS</p>
+      <section className={styles.infoCard}>
+        <InfoRow label="Legal Name" value={staff.legalName || "—"} />
+        <InfoRow label="Preferred Name" value={staff.preferredName || "—"} />
+        <InfoRow label="Date of Birth" value={fmtDate(staff.dateOfBirth)} />
+        <InfoRow label="Gender" value={staff.gender || "—"} />
+        <InfoRow label="Home Address" value={staff.address || "—"} last />
+      </section>
 
       <p className={styles.sectionLabel}>TERMINATION SUMMARY</p>
       <section className={styles.infoCard}>
@@ -710,6 +765,15 @@ function PhoneIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={styles.linkRowIcon} aria-hidden="true">
       <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+    </svg>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={styles.linkRowIcon} aria-hidden="true">
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <polyline points="22 7 12 13 2 7" />
     </svg>
   );
 }
