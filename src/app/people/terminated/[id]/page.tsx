@@ -70,6 +70,8 @@ type TerminatedStaff = {
   documents: { label: string; url: string }[];
   lastWorkingDate: string;
   terminatedAt: Date | null;
+  /** Typed in by an owner; "" leaves it to the first clock-in. */
+  firstWorkingDate: string;
   noticeGivenDate: string;
   reason: string;
   /** The stored parts of the reason, to start the editor from. */
@@ -85,10 +87,11 @@ type FirstShift =
   | { state: "error" }
   | { state: "ready"; dateISO: string | null };
 
-function firstShiftLabel(shift: FirstShift): string {
+/** What to say while there is no first clock-in to show. */
+function firstShiftPlaceholder(shift: FirstShift): string {
   if (shift.state === "loading") return "Loading…";
   if (shift.state === "error") return "Could not load";
-  return shift.dateISO ? fmtDateWithDay(shift.dateISO) : "No clock-in record";
+  return "No clock-in record";
 }
 
 /** A stored calendar date, built in local time so no time zone can move it. */
@@ -207,6 +210,8 @@ export default function TerminatedEmployeeDetailPage() {
           documents: collectDocuments(raw),
           lastWorkingDate: typeof raw.lastWorkingDate === "string" ? raw.lastWorkingDate : "",
           terminatedAt: tsToDate(raw.terminatedAt),
+          firstWorkingDate:
+            typeof raw.firstWorkingDate === "string" ? raw.firstWorkingDate : "",
           noticeGivenDate: typeof raw.noticeGivenDate === "string" ? raw.noticeGivenDate : "",
           reason: reasonDisplayOf(raw),
           reasonBase: typeof raw.reasonForLeaving === "string" ? raw.reasonForLeaving : "",
@@ -288,7 +293,7 @@ export default function TerminatedEmployeeDetailPage() {
     setReasonEditing(true);
   }
 
-  async function handleSaveDate(field: "noticeGivenDate" | "lastWorkingDate", iso: string) {
+  async function handleSaveDate(field: "firstWorkingDate" | "noticeGivenDate" | "lastWorkingDate", iso: string) {
     if (!staff) return;
     await saveDepartureDetail(getDb(), staff.uid, field, iso);
     setStaff((prev) => (prev ? { ...prev, [field]: iso } : prev));
@@ -325,6 +330,9 @@ export default function TerminatedEmployeeDetailPage() {
   }
   if (!staff) return <Splash label="Loading…" />;
 
+  // An owner's own answer stands over the clock's.
+  const firstWorkingDay =
+    staff.firstWorkingDate || (firstShift.state === "ready" ? (firstShift.dateISO ?? "") : "");
   const terminatedOn = staff.terminatedAt ? fmtDateWithDayFromTs(staff.terminatedAt) : "—";
 
   return (
@@ -434,7 +442,21 @@ export default function TerminatedEmployeeDetailPage() {
 
       <p className={styles.sectionLabel}>TERMINATION SUMMARY</p>
       <section className={styles.infoCard}>
-        <InfoRow label="First Working Day" value={firstShiftLabel(firstShift)} />
+        {canEditReason ? (
+          <EditableDateRow
+            label="First Working Day"
+            value={firstWorkingDay}
+            placeholder={firstShiftPlaceholder(firstShift)}
+            onSave={(iso) => handleSaveDate("firstWorkingDate", iso)}
+          />
+        ) : (
+          <InfoRow
+            label="First Working Day"
+            value={
+              firstWorkingDay ? fmtDateWithDay(firstWorkingDay) : firstShiftPlaceholder(firstShift)
+            }
+          />
+        )}
         {canEditReason ? (
           <EditableDateRow
             label="Notice Given Date"

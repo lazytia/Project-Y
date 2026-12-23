@@ -18,6 +18,7 @@ export default function EditableDateRow({
   onSave,
   accent = false,
   allowFuture = false,
+  placeholder,
 }: {
   label: string;
   /** YYYY-MM-DD, or "" when no date is on file. */
@@ -27,6 +28,8 @@ export default function EditableDateRow({
   accent?: boolean;
   /** A last working day may still be ahead; a notice already given may not. */
   allowFuture?: boolean;
+  /** Said in place of the dash when there is no date to show. */
+  placeholder?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,7 +59,7 @@ export default function EditableDateRow({
       <div className={styles.line}>
         <span className={styles.label}>{label}</span>
         <span className={styles.control}>
-          <span className={`${styles.value} ${accent ? styles.valueAccent : ""}`}>{fmtDateWithDay(shown)}</span>
+          <span className={`${styles.value} ${accent ? styles.valueAccent : ""}`}>{shown || !placeholder ? fmtDateWithDay(shown) : placeholder}</span>
           <span className={styles.editPill} aria-hidden="true">{value ? "Edit" : "Add"}</span>
           <input
             type="date"
